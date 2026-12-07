@@ -7,4 +7,13 @@ One web app for the kitchen tablet and phones, plus a small Android launcher tha
 - `supabase/migrations/`: the `home_hub` database schema.
 - `data/`: scripts that imported the old recipes.
 
-The shopping list is sample data in server memory and isn't connected to the database yet.
+## Access
+
+The server needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (in `web/.env.local` here, and in Vercel). Never commit the key.
+
+- The tablet is approved once with a setup code: `node --env-file=.env.local scripts/setup.mjs tablet` in `web/`.
+- A phone is approved once with the tablet's **Add phone** QR code, then signs in with a profile and 4-digit code.
+- Five wrong codes lock that profile for 15 minutes.
+- To remove a device, set `revoked_at` on its row in `home_hub.devices`.
+
+`scripts/smoke.mjs` checks all of this against the real database and cleans up after itself.

@@ -1,0 +1,198 @@
+"use client";
+
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { renderSVG } from "uqr";
+import { api } from "@/lib/api";
+import type { HubState, Profile, Store } from "@/lib/types";
+
+function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    dialog?.querySelector("input")?.focus();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="sheet"
+      aria-label={title}
+      onCancel={onClose}
+      onClick={(event) => event.target === ref.current && onClose()}
+    >
+      <div className="sheet-body">
+        <header>
+          <h2>{title}</h2>
+          <button className="close" aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+        </header>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+type AddItemProps = { stores: Store[]; onAdded: (state: HubState) => void; onClose: () => void };
+
+export function AddItem({ stores, onAdded, onClose }: AddItemProps) {
+  const [name, setName] = useState("");
+  const [quantity, setQuantity] = useState(1);
+  const [storeId, setStoreId] = useState(stores[0]?.id);
+  const [known, setKnown] = useState<{ name: string; storeId: string }[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    // Suggestions only; adding works without them.
+    api<{ name: string; storeId: string }[]>("ingredients").then(setKnown, () => {});
+  }, []);
+
+  function rename(value: string) {
+    setName(value);
+    const match = known.find((i) => i.name.toLowerCase() === value.trim().toLowerCase());
+    if (match) setStoreId(match.storeId);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      onAdded(await api<HubState>("add-item", { name, quantity, storeId }));
+      onClose();
+    } catch {
+      setError("That didn’t save. Try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet title="Add item" onClose={onClose}>
+      <form onSubmit={submit}>
+        <label htmlFor="item-name">Item</label>
+        <input
+          id="item-name"
+          className="input"
+          list="known-items"
+          value={name}
+          maxLength={80}
+          autoComplete="off"
+          onChange={(event) => rename(event.target.value)}
+        />
+        <datalist id="known-items">
+          {known.map((i) => (
+            <option key={i.name} value={i.name} />
+          ))}
+        </datalist>
+        <span className="label">Quantity</span>
+        <div className="stepper">
+          <button type="button" aria-label="Fewer" disabled={quantity === 1} onClick={() => setQuantity(quantity - 1)}>
+            −
+          </button>
+          <output>{quantity}</output>
+          <button type="button" aria-label="More" disabled={quantity === 99} onClick={() => setQuantity(quantity + 1)}>
+            +
+          </button>
+        </div>
+        <span className="label">Store</span>
+        <div className="chips">
+          {stores.map((store) => (
+            <button
+              key={store.id}
+              type="button"
+              className="chip"
+              aria-pressed={store.id === storeId}
+              onClick={() => setStoreId(store.id)}
+            >
+              {store.name}
+            </button>
+          ))}
+        </div>
+        <p className="error" role="alert">
+          {error}
+        </p>
+        <button className="button primary" disabled={busy || !name.trim()}>
+          Add to list
+        </button>
+      </form>
+    </Sheet>
+  );
+}
+
+export function AddPhone({ onClose }: { onClose: () => void }) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let open = true;
+    const refresh = () =>
+      api<{ code: string }>("phone-code", {}).then(
+        (result) => {
+          if (!open) return;
+          setCode(result.code);
+          setError("");
+        },
+        () => {
+          if (open) setError("Can’t reach Home Hub");
+        },
+      );
+    refresh();
+    const timer = setInterval(refresh, 9 * 60_000); // codes last 10 minutes
+    return () => {
+      open = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  return (
+    <Sheet title="Add phone" onClose={onClose}>
+      <div className="qr">
+        {code && (
+          <>
+            <div
+              role="img"
+              aria-label="QR code"
+              dangerouslySetInnerHTML={{ __html: renderSVG(`${window.location.origin}/#pair=${code}`, { border: 2 }) }}
+            />
+            <p className="code">
+              {code.slice(0, 4)} {code.slice(4)}
+            </p>
+          </>
+        )}
+        <p className="error" role="alert">
+          {error}
+        </p>
+      </div>
+    </Sheet>
+  );
+}
+
+type AccountProps = { profile: Profile; onDone: () => Promise<void>; onClose: () => void };
+
+export function Account({ profile, onDone, onClose }: AccountProps) {
+  const [error, setError] = useState("");
+
+  async function signOut() {
+    try {
+      await api("sign-out", {});
+      onClose();
+      await onDone();
+    } catch {
+      setError("Can’t reach Home Hub");
+    }
+  }
+
+  return (
+    <Sheet title={profile.name} onClose={onClose}>
+      <p className="error" role="alert">
+        {error}
+      </p>
+      <button className="button primary" onClick={signOut}>
+        Sign out
+      </button>
+    </Sheet>
+  );
+}

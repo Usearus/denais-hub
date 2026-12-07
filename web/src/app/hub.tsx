@@ -1,27 +1,25 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Item } from "@/lib/items";
+import { api } from "@/lib/api";
 import { appIconUrl, getLauncher, listApps, type LauncherApp } from "@/lib/launcher";
+import type { FullState, HubState, Item } from "@/lib/types";
+import { Account, AddItem, AddPhone } from "./dialogs";
+import { Avatar, Pair, SignIn } from "./sign-in";
 
-const storeTints: Record<string, number> = { Costco: 1, Kroger: 2, "Farmers market": 3 };
+type Change = (action: string, body: unknown, optimistic: (state: FullState) => FullState) => Promise<boolean>;
 
-export function Hub({ initialItems }: { initialItems: Item[] }) {
-  const [items, setItems] = useState(initialItems);
+export function Hub({ initialState }: { initialState: HubState }) {
+  const [state, setState] = useState(initialState);
   const [offline, setOffline] = useState(false);
-  const [now, setNow] = useState<Date | null>(null);
-  const [apps, setApps] = useState<LauncherApp[] | null>(null);
-  const [showApps, setShowApps] = useState(false);
-  // Bumped on every tap so a refresh that started earlier can't undo it.
+  // Bumped on every change so a refresh that started earlier can't undo it.
   const edits = useRef(0);
 
   const refresh = useCallback(async () => {
     const started = edits.current;
     try {
-      const res = await fetch("/api/items", { cache: "no-store", signal: AbortSignal.timeout(5000) });
-      if (!res.ok) throw new Error();
-      const next = (await res.json()) as Item[];
-      if (started === edits.current) setItems(next);
+      const next = await api<HubState>("state");
+      if (started === edits.current) setState(next);
       setOffline(false);
     } catch {
       setOffline(true);
@@ -29,18 +27,70 @@ export function Hub({ initialItems }: { initialItems: Item[] }) {
   }, []);
 
   useEffect(() => {
-    const poll = setInterval(() => {
-      if (!document.hidden) refresh();
-    }, 10_000); // The tablet is always on, so this also sets how much of Vercel's free plan it uses.
-    const onVisible = () => {
+    const ifVisible = () => {
       if (!document.hidden) refresh();
     };
-    document.addEventListener("visibilitychange", onVisible);
+    // The tablet is always on, so this also sets how much of Vercel's free plan it uses.
+    const poll = setInterval(ifVisible, 10_000);
+    document.addEventListener("visibilitychange", ifVisible);
     return () => {
       clearInterval(poll);
-      document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("visibilitychange", ifVisible);
     };
   }, [refresh]);
+
+  /** Shows the change right away, then whatever the server saved. */
+  const change: Change = async (action, body, optimistic) => {
+    const mine = ++edits.current;
+    setState((s) => (s.access === "full" ? optimistic(s) : s));
+    try {
+      const saved = await api<HubState>(action, body);
+      if (mine === edits.current) {
+        edits.current++;
+        setState(saved);
+      }
+      setOffline(false);
+      return true;
+    } catch {
+      edits.current++;
+      await refresh();
+      return false;
+    }
+  };
+
+  if (state.access === "none") return <Pair onDone={refresh} />;
+  if (state.access === "sign_in") return <SignIn profiles={state.profiles} onDone={refresh} />;
+  return (
+    <Home
+      state={state}
+      offline={offline}
+      change={change}
+      refresh={refresh}
+      onSaved={(saved) => {
+        edits.current++;
+        setState(saved);
+      }}
+    />
+  );
+}
+
+type HomeProps = {
+  state: FullState;
+  offline: boolean;
+  change: Change;
+  refresh: () => Promise<void>;
+  onSaved: (state: HubState) => void;
+};
+
+function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
+  const { items, stores, kind, profile } = state;
+  const [now, setNow] = useState<Date | null>(null);
+  const [apps, setApps] = useState<LauncherApp[] | null>(null);
+  const [showApps, setShowApps] = useState(false);
+  const [dialog, setDialog] = useState<"item" | "phone" | "account" | null>(null);
+  const [cleared, setCleared] = useState<Item[]>([]);
+  const [failed, setFailed] = useState(false);
+  const close = () => setDialog(null);
 
   useEffect(() => {
     const tick = () => setNow(new Date());
@@ -61,24 +111,39 @@ export function Hub({ initialItems }: { initialItems: Item[] }) {
     return () => window.removeEventListener("hashchange", sync);
   }, []);
 
-  async function toggle(item: Item) {
-    const checked = !item.checked;
-    edits.current++;
-    setItems((list) => list.map((i) => (i.id === item.id ? { ...i, checked } : i)));
-    try {
-      const res = await fetch("/api/items", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: item.id, checked }),
-        signal: AbortSignal.timeout(5000),
-      });
-      if (!res.ok) throw new Error();
-    } catch {
-      setItems((list) => list.map((i) => (i.id === item.id ? { ...i, checked: !checked } : i)));
-      setOffline(true);
-    } finally {
-      edits.current++;
-    }
+  useEffect(() => {
+    if (!cleared.length) return;
+    const timer = setTimeout(() => setCleared([]), 8000);
+    return () => clearTimeout(timer);
+  }, [cleared]);
+
+  const save: Change = async (action, body, optimistic) => {
+    const saved = await change(action, body, optimistic);
+    setFailed(!saved);
+    return saved;
+  };
+
+  const toggle = (item: Item) =>
+    save("check-item", { id: item.id, checked: !item.checked }, (s) => ({
+      ...s,
+      items: s.items.map((i) => (i.id === item.id ? { ...i, checked: !item.checked } : i)),
+    }));
+
+  async function clearChecked() {
+    const gone = items.filter((i) => i.checked);
+    const ids = gone.map((i) => i.id);
+    const saved = await save("clear-items", { ids, cleared: true }, (s) => ({
+      ...s,
+      items: s.items.filter((i) => !ids.includes(i.id)),
+    }));
+    if (saved) setCleared(gone);
+  }
+
+  async function undo() {
+    const back = cleared;
+    setCleared([]);
+    const ids = back.map((i) => i.id);
+    await save("clear-items", { ids, cleared: false }, (s) => ({ ...s, items: [...s.items, ...back] }));
   }
 
   if (showApps && apps) {
@@ -103,33 +168,54 @@ export function Hub({ initialItems }: { initialItems: Item[] }) {
   }
 
   const left = items.filter((i) => !i.checked).length;
-  const stores = [...new Set(items.map((i) => i.store))];
+  const checked = items.length - left;
 
   return (
     <main className="screen home">
       <header className="clock">
-        <p>{now?.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) ?? " "}</p>
-        <time>{now?.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/, "") ?? " "}</time>
+        <div>
+          <p>{now?.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
+          <time>{now?.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/, "")}</time>
+        </div>
+        {kind === "tablet" && (
+          <button className="button glass" onClick={() => setDialog("phone")}>
+            Add phone
+          </button>
+        )}
       </header>
 
-      {offline && (
+      {(offline || failed) && (
         <p className="offline" role="status">
-          Can’t reach Home Hub
+          {offline ? "Can’t reach Home Hub" : "That didn’t save. Try again."}
         </p>
       )}
 
       <section className="card shopping">
-        <h1>Shopping</h1>
-        <p className="summary">
-          {left} left, {items.length - left} checked
-        </p>
+        <div className="heading">
+          <div>
+            <h1>Shopping</h1>
+            <p className="summary">
+              {left} left, {checked} checked
+            </p>
+          </div>
+          {checked > 0 && (
+            <button className="link" onClick={clearChecked}>
+              Clear checked
+            </button>
+          )}
+          {profile && (
+            <button className="account" aria-label={profile.name} onClick={() => setDialog("account")}>
+              <Avatar profile={profile} />
+            </button>
+          )}
+        </div>
         {stores.map((store) => {
-          const tint = storeTints[store] ?? 4;
-          const rows = items.filter((i) => i.store === store);
+          const rows = items.filter((i) => i.storeId === store.id);
+          if (!rows.length) return null;
           return (
-            <div key={store} className="store">
-              <h2 style={{ background: `var(--hh-store-${tint}-fill)`, color: `var(--hh-store-${tint}-text)` }}>
-                <span>{store}</span>
+            <div key={store.id} className="store">
+              <h2 style={{ background: `var(--hh-tint-${store.color}-fill)`, color: `var(--hh-tint-${store.color}-text)` }}>
+                <span>{store.name}</span>
                 <span>{rows.filter((i) => !i.checked).length} left</span>
               </h2>
               {rows.map((item) => (
@@ -137,13 +223,16 @@ export function Hub({ initialItems }: { initialItems: Item[] }) {
                   <input type="checkbox" checked={item.checked} onChange={() => toggle(item)} />
                   <span>
                     {item.name}
-                    {item.count > 1 && ` (${item.count})`}
+                    {item.quantity > 1 && ` (${item.quantity})`}
                   </span>
                 </label>
               ))}
             </div>
           );
         })}
+        <button className="button primary add" onClick={() => setDialog("item")}>
+          Add item
+        </button>
       </section>
 
       {apps && (
@@ -162,6 +251,18 @@ export function Hub({ initialItems }: { initialItems: Item[] }) {
           </button>
         </nav>
       )}
+
+      {cleared.length > 0 && (
+        <div className="toast" role="status">
+          {cleared.length} checked {cleared.length === 1 ? "item" : "items"} cleared
+          <button className="link" onClick={undo}>
+            Undo
+          </button>
+        </div>
+      )}
+      {dialog === "item" && <AddItem stores={stores} onAdded={onSaved} onClose={close} />}
+      {dialog === "phone" && <AddPhone onClose={close} />}
+      {dialog === "account" && profile && <Account profile={profile} onDone={refresh} onClose={close} />}
     </main>
   );
 }
