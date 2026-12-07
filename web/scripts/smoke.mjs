@@ -5,6 +5,18 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 
+// Retries dropped connections.
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (...args) => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await realFetch(...args);
+    } catch (error) {
+      if (error.cause?.code !== "ECONNRESET" || attempt === 8) throw error;
+    }
+  }
+};
+
 const [site, file] = process.argv.slice(2);
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   db: { schema: "home_hub" },
