@@ -1,0 +1,8 @@
+<resources>
+    <style name="HomeHub" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/canvas</item>
+        <item name="android:colorAccent">@color/action</item>
+    </style>
+    <color name="canvas">#F8F9FB</color>
+    <color name="action">#2B4257</color>
+</resources>

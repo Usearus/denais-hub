@@ -1,0 +1,7 @@
+node_modules/
+.next/
+.env*
+*.local.json
+.vercel/
+__pycache__/
+~$*
