@@ -21,8 +21,8 @@ export function addMeal(save: SaveMeal, { date, slot }: Place, dish: Recipe | st
   const id = crypto.randomUUID();
   const meal: Meal =
     typeof dish === "string"
-      ? { id, date, slot, recipeId: null, name: dish, custom: true, photoPath: null, photoUrl: null }
-      : { id, date, slot, recipeId: dish.id, name: dish.name, custom: false, photoPath: dish.photoPath, photoUrl: dish.photoUrl };
+      ? { id, date, slot, recipeId: null, name: dish, custom: true, added: false, photoPath: null, photoUrl: null }
+      : { id, date, slot, recipeId: dish.id, name: dish.name, custom: false, added: false, photoPath: dish.photoPath, photoUrl: dish.photoUrl };
   return save("add-meal", { id, date, slot, recipeId: meal.recipeId, title: meal.custom ? meal.name : null }, (meals) => [...meals, meal]);
 }
 

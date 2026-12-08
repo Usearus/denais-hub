@@ -4,15 +4,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, serverBuild } from "@/lib/api";
 import { dayOf, longDay } from "@/lib/days";
 import { appIconUrl, getLauncher, listApps, type LauncherApp } from "@/lib/launcher";
-import { goTo, readRecipe } from "@/lib/nav";
+import { goTo, readCreate, readRecipe } from "@/lib/nav";
 import type { FullState, HubState, Item } from "@/lib/types";
+import { CreateList, type FromPlan } from "./create-list";
 import { Account, AddItem } from "./dialogs";
-import { type SaveMeal, TodayMeals } from "./meals";
+import { Icon, type SaveMeal, TodayMeals } from "./meals";
 import { Plan, type PlanView } from "./plan";
 import { Menu } from "./rail";
 import { Recipes } from "./recipes";
 import { Settings } from "./settings";
-import { Avatar, Pair, SignIn } from "./sign-in";
+import { Shopping } from "./shopping";
+import { Pair, SignIn } from "./sign-in";
 
 export type Change = (action: string, body: unknown, optimistic: (state: FullState) => FullState) => Promise<boolean>;
 
@@ -38,7 +40,7 @@ export function Hub({ build, initialState }: { build: string; initialState: HubS
       if (document.hidden) return;
       await refresh();
       // The tablet never closes the app, so pick up a new version when nothing is open.
-      const busy = !/^(#plan|#today)?$/.test(window.location.hash) || document.querySelector("dialog[open], .toast, .gate");
+      const busy = !/^(#plan|#today|#shopping)?$/.test(window.location.hash) || document.querySelector("dialog[open], .popover, .toast, .gate");
       if (serverBuild && serverBuild !== build && !busy) window.location.reload();
     };
     // The tablet is always on, so this also sets how much of Vercel's free plan it uses.
@@ -101,6 +103,7 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
   const [planView, setPlanView] = useState<PlanView>({ day: null, month: false });
   const [dialog, setDialog] = useState<"item" | "account" | null>(null);
   const [cleared, setCleared] = useState<Item[]>([]);
+  const [added, setAdded] = useState(0);
   const [failed, setFailed] = useState(false);
   const close = () => setDialog(null);
 
@@ -134,6 +137,12 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
     return () => clearTimeout(timer);
   }, [cleared]);
 
+  useEffect(() => {
+    if (!added) return;
+    const timer = setTimeout(() => setAdded(0), 3000);
+    return () => clearTimeout(timer);
+  }, [added]);
+
   const save: Change = async (action, body, optimistic) => {
     const saved = await change(action, body, optimistic);
     setFailed(!saved);
@@ -145,6 +154,20 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
       ...s,
       items: s.items.map((i) => (i.id === item.id ? { ...i, checked: !item.checked } : i)),
     }));
+
+  const setQuantity = (item: Item, quantity: number) =>
+    save("item-quantity", { id: item.id, quantity }, (s) => ({
+      ...s,
+      items: s.items.map((i) => (i.id === item.id ? { ...i, quantity } : i)),
+    }));
+
+  async function addFromPlan(list: FromPlan) {
+    const saved = await save("add-from-plan", list, (s) => s);
+    if (!saved) return false;
+    setAdded(list.items.length);
+    goTo(kind === "tablet" ? "shopping" : "");
+    return true;
+  }
 
   async function clearChecked() {
     const gone = items.filter((i) => i.checked);
@@ -166,15 +189,22 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
   const saveMeal: SaveMeal = (action, body, optimistic) =>
     save(action, body, (s) => ({ ...s, meals: optimistic(s.meals) }));
 
-  const recipe = readRecipe(screen);
-  if (recipe) return <Recipes {...recipe} stores={stores} kind={kind} />;
-
   const today = now && dayOf(now);
   const notice = (offline || failed) && (
     <p className="offline" role="status">
       {offline ? "Can’t reach Home Hub" : "That didn’t save. Try again."}
     </p>
   );
+
+  const create = readCreate(screen);
+  if (create && today) {
+    return (
+      <CreateList {...create} today={today} version={state.plan} kind={kind} stores={stores} notice={notice} onAdd={addFromPlan} />
+    );
+  }
+
+  const recipe = readRecipe(screen);
+  if (recipe) return <Recipes {...recipe} stores={stores} kind={kind} />;
 
   if (screen === "#plan" && today) {
     return (
@@ -224,8 +254,51 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
     );
   }
 
-  const left = items.filter((i) => !i.checked).length;
-  const checked = items.length - left;
+  const shopping = (
+    <Shopping
+      items={items}
+      stores={stores}
+      profile={profile}
+      kind={kind}
+      onCheck={toggle}
+      onQuantity={setQuantity}
+      onClear={clearChecked}
+      onAdd={() => setDialog("item")}
+      onFromPlan={() => (window.location.hash = screen ? "shopping/create" : "create")}
+      onAccount={() => setDialog("account")}
+    />
+  );
+  const popups = (
+    <>
+      {cleared.length > 0 && (
+        <div className="toast" role="status">
+          {cleared.length} checked {cleared.length === 1 ? "item" : "items"} cleared
+          <button className="link" onClick={undo}>
+            Undo
+          </button>
+        </div>
+      )}
+      {dialog === "item" && <AddItem stores={stores} onAdded={onSaved} onClose={close} />}
+      {dialog === "account" && profile && <Account profile={profile} onDone={refresh} onClose={close} />}
+      {added > 0 && (
+        <p className="toast success" role="status">
+          <Icon path="M5 12.5l4.5 4.5L19 7.5" />
+          {added} {added === 1 ? "item" : "items"} added to your list
+        </p>
+      )}
+    </>
+  );
+
+  if (screen === "#shopping" && kind === "tablet") {
+    return (
+      <main className="screen with-rail list-screen">
+        <Menu kind={kind} current="shopping" />
+        {notice}
+        {shopping}
+        {popups}
+      </main>
+    );
+  }
 
   return (
     <main className={kind === "tablet" ? "screen home with-rail" : "screen home with-tabs"}>
@@ -246,50 +319,7 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
         </section>
       )}
 
-      <section className="card shopping">
-        <div className="heading">
-          <div>
-            <h1>Shopping</h1>
-            <p className="summary">
-              {left} left, {checked} checked
-            </p>
-          </div>
-          {checked > 0 && (
-            <button className="link" onClick={clearChecked}>
-              Clear checked
-            </button>
-          )}
-          {profile && (
-            <button className="account" aria-label={profile.name} onClick={() => setDialog("account")}>
-              <Avatar profile={profile} />
-            </button>
-          )}
-        </div>
-        {stores.map((store) => {
-          const rows = items.filter((i) => i.storeId === store.id);
-          if (!rows.length) return null;
-          return (
-            <div key={store.id} className="store">
-              <h2 style={{ background: `var(--hh-tint-${store.color}-fill)`, color: `var(--hh-tint-${store.color}-text)` }}>
-                <span>{store.name}</span>
-                <span>{rows.filter((i) => !i.checked).length} left</span>
-              </h2>
-              {rows.map((item) => (
-                <label key={item.id} className="row">
-                  <input type="checkbox" checked={item.checked} onChange={() => toggle(item)} />
-                  <span>
-                    {item.name}
-                    {item.quantity > 1 && ` (${item.quantity})`}
-                  </span>
-                </label>
-              ))}
-            </div>
-          );
-        })}
-        <button className="button primary add" onClick={() => setDialog("item")}>
-          Add item
-        </button>
-      </section>
+      {shopping}
 
       {apps && (
         <nav className="card dock" aria-label="Apps">
@@ -308,16 +338,7 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
         </nav>
       )}
 
-      {cleared.length > 0 && (
-        <div className="toast" role="status">
-          {cleared.length} checked {cleared.length === 1 ? "item" : "items"} cleared
-          <button className="link" onClick={undo}>
-            Undo
-          </button>
-        </div>
-      )}
-      {dialog === "item" && <AddItem stores={stores} onAdded={onSaved} onClose={close} />}
-      {dialog === "account" && profile && <Account profile={profile} onDone={refresh} onClose={close} />}
+      {popups}
     </main>
   );
 }

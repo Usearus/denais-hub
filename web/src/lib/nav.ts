@@ -4,6 +4,12 @@
 // which is only one step away.
 const depth = () => (window.location.hash ? window.location.hash.split("/").length : 0);
 
+/** Creating a shopping list: #create from the list at home, or #shopping/create and #plan/create. */
+export function readCreate(hash: string) {
+  const match = hash.match(/^#(?:(?:shopping|plan)\/)?create(\/review)?$/);
+  return match && { review: !!match[1] };
+}
+
 /** The recipe an address is for, and the section it was opened from. */
 export function readRecipe(hash: string) {
   const [, from, id, edit] = hash.match(/^#(recipes|plan|today|home)(?:[/:]([^/]+)(\/edit)?)?$/) ?? [];

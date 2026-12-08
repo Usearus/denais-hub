@@ -1,7 +1,7 @@
 export type Profile = { id: string; name: string; color: string };
 export type Store = { id: string; name: string; color: string };
-/** No unit means it is counted, like "2 onions". */
-export type Ingredient = { id: string; name: string; storeId: string; unit: string | null; recipes: number };
+/** No unit means it is counted, like "2 onions". Skipped means it was already at home last time. */
+export type Ingredient = { id: string; name: string; storeId: string; unit: string | null; skipped: boolean; recipes: number };
 /** With no ingredientId it is never bought, like water, and `name` is the recipe's own wording (`text`). */
 export type RecipeLine = {
   ingredientId: string | null;
@@ -44,6 +44,8 @@ export type Meal = {
   recipeId: string | null;
   name: string;
   custom: boolean;
+  /** Its ingredients have been put on the shopping list. */
+  added: boolean;
   photoPath: string | null;
   photoUrl: string | null;
 };

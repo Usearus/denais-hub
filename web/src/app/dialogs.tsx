@@ -47,6 +47,20 @@ export function Sheet({ title, form = false, typing = true, onClose, children }:
   );
 }
 
+export function Stepper({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  return (
+    <div className="stepper">
+      <button type="button" aria-label="Fewer" disabled={value <= 1} onClick={() => onChange(value - 1)}>
+        −
+      </button>
+      <output>{value}</output>
+      <button type="button" aria-label="More" disabled={value >= 99} onClick={() => onChange(value + 1)}>
+        +
+      </button>
+    </div>
+  );
+}
+
 type AddItemProps = { stores: Store[]; onAdded: (state: HubState) => void; onClose: () => void };
 
 export function AddItem({ stores, onAdded, onClose }: AddItemProps) {
@@ -101,15 +115,7 @@ export function AddItem({ stores, onAdded, onClose }: AddItemProps) {
           ))}
         </datalist>
         <span className="label">Quantity</span>
-        <div className="stepper">
-          <button type="button" aria-label="Fewer" disabled={quantity === 1} onClick={() => setQuantity(quantity - 1)}>
-            −
-          </button>
-          <output>{quantity}</output>
-          <button type="button" aria-label="More" disabled={quantity === 99} onClick={() => setQuantity(quantity + 1)}>
-            +
-          </button>
-        </div>
+        <Stepper value={quantity} onChange={setQuantity} />
         <span className="label">Store</span>
         <div className="chips">
           {stores.map((store) => (

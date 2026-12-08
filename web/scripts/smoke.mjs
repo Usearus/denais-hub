@@ -74,6 +74,14 @@ try {
   assert.notEqual((await tablet("move-meal", { ...meal, toDate: "2099-01-02", toSlot: "dinner" })).data.plan, plan);
   const meals = async () => (await tablet("meals?from=2099-01-01&to=2099-01-02")).data.map((m) => `${m.date} ${m.slot} ${m.name}`);
   assert.deepEqual(await meals(), [`2099-01-02 dinner ${itemName}`]);
+  const list = { items: [{ name: itemName, storeId: stores[0].id, quantity: 2 }], skippedIds: [], mealIds: [meal.id] };
+  assert.equal((await stranger("add-from-plan", list)).status, 401);
+  const bought = (await tablet("add-from-plan", list)).data.items.find((i) => i.name === itemName);
+  assert.equal(bought.quantity, 2);
+  assert.equal((await tablet("add-from-plan", list)).status, 409);
+  const fewer = (await tablet("item-quantity", { id: bought.id, quantity: 1 })).data.items.find((i) => i.id === bought.id);
+  assert.equal(fewer.quantity, 1);
+  console.log("Tablet: added to the list from the plan once, changed its quantity");
   await tablet("remove-meal", { id: meal.id });
   assert.deepEqual(await meals(), []);
   console.log("Tablet: planned, moved and removed a meal");

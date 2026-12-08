@@ -5,16 +5,18 @@ import { goTo } from "@/lib/nav";
 const CALENDAR = "M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM4 10.5h16M8 3.5V7m8-3.5V7";
 const BOOK = "M12 7c-2-1.5-4.5-2-8.5-2v13c4 0 6.5.5 8.5 2 2-1.5 4.5-2 8.5-2V5c-4 0-6.5.5-8.5 2zm0 0v13";
 const SLIDERS = "M4 8h8m5 0h3M4 16h3m5 0h8M14.5 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9.5 13.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z";
+const CART = "M3 4h2.5l2.2 11h10.6L20.5 7H6.2M9 20h.01M17 20h.01";
 
 const ITEMS = [
   { section: "", name: "Home", icon: "M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" },
   { section: "recipes", name: "Recipes", icon: BOOK },
   { section: "plan", name: "Meal plan", icon: CALENDAR },
+  { section: "shopping", name: "Shopping", icon: CART },
   { section: "settings", name: "Settings", icon: SLIDERS },
 ];
 
 const TABS = [
-  { section: "", name: "Shopping", icon: "M3 4h2.5l2.2 11h10.6L20.5 7H6.2M9 20h.01M17 20h.01" },
+  { section: "", name: "Shopping", icon: CART },
   {
     section: "today",
     name: "Today",

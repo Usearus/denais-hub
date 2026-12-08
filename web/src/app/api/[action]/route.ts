@@ -38,6 +38,16 @@ function list<T>(value: unknown, max: number, read: (value: Body) => T): T[] {
   return value.map(read);
 }
 
+function count(value: unknown, max: number): number {
+  if (!Number.isInteger(value) || (value as number) < 1 || (value as number) > max) throw new BadRequest();
+  return value as number;
+}
+
+function uuids(value: unknown, max: number): string[] {
+  if (!Array.isArray(value) || value.length > max) throw new BadRequest();
+  return value.map(uuid);
+}
+
 function amount(value: unknown): number {
   if (typeof value !== "number" || !(value >= 0.001 && value < 100_000)) throw new BadRequest();
   return value;
@@ -74,10 +84,7 @@ function recipe(body: Body) {
   return {
     name: text(body.name, 100),
     category: body.category,
-    servings: optional(body.servings, (n) => {
-      if (!Number.isInteger(n) || (n as number) < 1 || (n as number) > 99) throw new BadRequest();
-      return n;
-    }),
+    servings: optional(body.servings, (n) => count(n, 99)),
     notes: optional(body.notes, (notes) => text(notes, 5000)),
     steps: list(body.steps, 100, (s) => ({ section: optional(s.section, (v) => text(v, 100)), text: text(s.text, 5000) })),
     ingredients: list(body.ingredients, 200, (l) => ({
@@ -187,23 +194,29 @@ const actions: Record<string, (body: Body, p_token: string) => Promise<unknown>>
     await rpc("create_phone_code", { p_token, p_code: hash(code) });
     return { code };
   },
-  "add-item": async (body, p_token) => {
-    const quantity = body.quantity;
-    if (!Number.isInteger(quantity) || (quantity as number) < 1 || (quantity as number) > 99) throw new BadRequest();
-    return rpc("add_item", { p_token, p_name: text(body.name, 80), p_store_id: uuid(body.storeId), p_quantity: quantity });
-  },
+  "add-item": async (body, p_token) =>
+    rpc("add_item", { p_token, p_name: text(body.name, 80), p_store_id: uuid(body.storeId), p_quantity: count(body.quantity, 99) }),
+  "add-from-plan": async (body, p_token) =>
+    rpc("add_from_plan", {
+      p_token,
+      p_items: list(body.items, 1000, (item) => ({
+        ingredientId: optional(item.ingredientId, uuid),
+        name: text(item.name, 200),
+        storeId: uuid(item.storeId),
+        quantity: count(item.quantity, 10_000),
+      })),
+      p_skipped_ids: uuids(body.skippedIds, 1000),
+      p_meal_ids: uuids(body.mealIds, 1000),
+    }),
+  "item-quantity": async (body, p_token) =>
+    rpc("set_item_quantity", { p_token, p_item_id: uuid(body.id), p_quantity: count(body.quantity, 10_000) }),
   "check-item": async (body, p_token) =>
     rpc("check_item", { p_token, p_item_id: uuid(body.id), p_checked: flag(body.checked) }),
-  "clear-items": async (body, p_token) => {
-    if (!Array.isArray(body.ids) || body.ids.length > 500) throw new BadRequest();
-    return rpc("clear_items", { p_token, p_item_ids: body.ids.map(uuid), p_cleared: flag(body.cleared) });
-  },
+  "clear-items": async (body, p_token) =>
+    rpc("clear_items", { p_token, p_item_ids: uuids(body.ids, 1000), p_cleared: flag(body.cleared) }),
   "save-store": async (body, p_token) =>
     rpc("save_store", { p_token, p_id: optional(body.id, uuid), p_name: text(body.name, 40), p_color: color(body.color) }),
-  "order-stores": async (body, p_token) => {
-    if (!Array.isArray(body.ids) || body.ids.length > 100) throw new BadRequest();
-    return rpc("order_stores", { p_token, p_store_ids: body.ids.map(uuid) });
-  },
+  "order-stores": async (body, p_token) => rpc("order_stores", { p_token, p_store_ids: uuids(body.ids, 100) }),
   "save-ingredient": async (body, p_token) =>
     rpc("save_ingredient", {
       p_token,
