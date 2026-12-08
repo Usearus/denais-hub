@@ -3,20 +3,31 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { renderSVG } from "uqr";
 import { api } from "@/lib/api";
-import type { HubState, Profile, Store } from "@/lib/types";
+import type { HubState, Ingredient, Profile, Store } from "@/lib/types";
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+type SheetProps = {
+  title: string;
+  /** Has its own Cancel button. */
+  form?: boolean;
+  /** Start in the first field, which opens the keyboard. */
+  typing?: boolean;
+  onClose: () => void;
+  children: ReactNode;
+};
+
+export function Sheet({ title, form = false, typing = true, onClose, children }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
-    dialog?.querySelector("input")?.focus();
+    (typing ? dialog?.querySelector("input") : dialog)?.focus();
     return () => dialog?.close();
-  }, []);
+  }, [typing]);
   return (
     <dialog
       ref={ref}
-      className="sheet"
+      className={form ? "sheet form" : "sheet"}
+      tabIndex={-1}
       aria-label={title}
       onCancel={onClose}
       onClick={(event) => event.target === ref.current && onClose()}
@@ -24,9 +35,11 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
       <div className="sheet-body">
         <header>
           <h2>{title}</h2>
-          <button className="close" aria-label="Close" onClick={onClose}>
-            ×
-          </button>
+          {!form && (
+            <button className="close" aria-label="Close" onClick={onClose}>
+              ×
+            </button>
+          )}
         </header>
         {children}
       </div>
@@ -40,13 +53,13 @@ export function AddItem({ stores, onAdded, onClose }: AddItemProps) {
   const [name, setName] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [storeId, setStoreId] = useState(stores[0]?.id);
-  const [known, setKnown] = useState<{ name: string; storeId: string }[]>([]);
+  const [known, setKnown] = useState<Ingredient[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     // Suggestions only; adding works without them.
-    api<{ name: string; storeId: string }[]>("ingredients").then(setKnown, () => {});
+    api<Ingredient[]>("ingredients").then(setKnown, () => {});
   }, []);
 
   function rename(value: string) {

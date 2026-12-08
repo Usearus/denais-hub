@@ -49,6 +49,13 @@ try {
   assert.equal((await tablet("pair", { code: setupCode })).data.paired, true);
   const { stores } = (await tablet("state")).data;
 
+  const saved = await tablet("save-ingredient", { name: itemName, storeId: stores[0].id, unit: "can" });
+  const ingredient = saved.data.find((i) => i.name === itemName);
+  assert.equal(ingredient.unit, "can");
+  const left = await tablet("delete-ingredient", { id: ingredient.id });
+  assert.equal(left.data.some((i) => i.name === itemName), false);
+  console.log("Tablet: added and deleted an ingredient");
+
   for (const { name, code } of JSON.parse(readFileSync(file, "utf8")).profiles) {
     const phone = device();
     const phoneCode = (await tablet("phone-code", {})).data.code;
@@ -64,6 +71,7 @@ try {
   console.log("Passed");
 } finally {
   await db.from("shopping_items").delete().eq("name", itemName);
+  await db.from("ingredients").delete().eq("name", itemName);
   if (tokens.length) await db.from("devices").delete().in("token_hash", tokens);
   await db.from("devices").delete().eq("name", "Smoke test");
 }

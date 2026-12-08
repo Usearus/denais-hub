@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { BUILD, COOKIE, DbError, getState, hash, newCode, newToken, rpc } from "@/lib/db";
+import { STORE_COLORS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,13 @@ function uuid(value: unknown): string {
   return value;
 }
 
+function color(value: unknown): string {
+  if (typeof value !== "string" || !STORE_COLORS.includes(value)) throw new BadRequest();
+  return value;
+}
+
+const optional = <T>(value: unknown, read: (value: unknown) => T) => (value == null ? null : read(value));
+
 function reply(data: unknown, token?: string) {
   const response = NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
   if (token) {
@@ -43,6 +51,7 @@ async function run(work: () => Promise<Response>): Promise<Response> {
   } catch (error) {
     if (error instanceof BadRequest) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
     if (error instanceof DbError && error.code === "HH401") return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+    if (error instanceof DbError && error.code === "23505") return NextResponse.json({ error: "Name taken" }, { status: 409 });
     console.error(error);
     return NextResponse.json({ error: "Something went wrong" }, { status: 500 });
   }
@@ -87,6 +96,21 @@ const actions: Record<string, (body: Body, p_token: string) => Promise<unknown>>
     if (!Array.isArray(body.ids) || body.ids.length > 500) throw new BadRequest();
     return rpc("clear_items", { p_token, p_item_ids: body.ids.map(uuid), p_cleared: flag(body.cleared) });
   },
+  "save-store": async (body, p_token) =>
+    rpc("save_store", { p_token, p_id: optional(body.id, uuid), p_name: text(body.name, 40), p_color: color(body.color) }),
+  "order-stores": async (body, p_token) => {
+    if (!Array.isArray(body.ids) || body.ids.length > 100) throw new BadRequest();
+    return rpc("order_stores", { p_token, p_store_ids: body.ids.map(uuid) });
+  },
+  "save-ingredient": async (body, p_token) =>
+    rpc("save_ingredient", {
+      p_token,
+      p_id: optional(body.id, uuid),
+      p_name: text(body.name, 80),
+      p_store_id: uuid(body.storeId),
+      p_unit: optional(body.unit, (unit) => text(unit, 20)),
+    }),
+  "delete-ingredient": async (body, p_token) => rpc("delete_ingredient", { p_token, p_id: uuid(body.id) }),
 };
 
 export async function POST(request: NextRequest, { params }: Context) {

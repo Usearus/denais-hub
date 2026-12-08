@@ -8,7 +8,7 @@ import { Account, AddItem } from "./dialogs";
 import { Settings } from "./settings";
 import { Avatar, Pair, SignIn } from "./sign-in";
 
-type Change = (action: string, body: unknown, optimistic: (state: FullState) => FullState) => Promise<boolean>;
+export type Change = (action: string, body: unknown, optimistic: (state: FullState) => FullState) => Promise<boolean>;
 
 export function Hub({ build, initialState }: { build: string; initialState: HubState }) {
   const [state, setState] = useState(initialState);
@@ -151,7 +151,9 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
     await save("clear-items", { ids, cleared: false }, (s) => ({ ...s, items: [...s.items, ...back] }));
   }
 
-  if (screen === "#settings" && kind === "tablet") return <Settings />;
+  if (screen === "#settings" && kind === "tablet") {
+    return <Settings stores={stores} offline={offline} change={change} onSaved={onSaved} />;
+  }
 
   if (screen === "#apps" && apps) {
     return (

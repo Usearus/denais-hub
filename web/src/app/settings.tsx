@@ -1,20 +1,38 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { HubState, Store } from "@/lib/types";
 import { getLauncher } from "@/lib/launcher";
 import { LATEST_LAUNCHER } from "@/lib/launcher-version";
 import { AddPhone } from "./dialogs";
+import type { Change } from "./hub";
+import { Ingredients, useIngredients } from "./ingredients";
+import { Stores } from "./stores";
 
-export function Settings() {
+type SettingsProps = {
+  stores: Store[];
+  offline: boolean;
+  change: Change;
+  onSaved: (state: HubState) => void;
+};
+
+export function Settings({ stores, offline, change, onSaved }: SettingsProps) {
+  const [ingredients, saveIngredient] = useIngredients();
   const [addingPhone, setAddingPhone] = useState(false);
   return (
-    <main className="screen">
+    <main className="screen settings">
       <header className="apps-header">
         <button className="button" onClick={() => window.history.back()}>
           Home
         </button>
         <h1>Settings</h1>
       </header>
+      {offline && (
+        <p className="offline" role="status">
+          Can’t reach Home Hub
+        </p>
+      )}
+      <Stores stores={stores} ingredients={ingredients} change={change} onSaved={onSaved} />
       <section className="card">
         <div className="setting">
           <h2>Phones</h2>
@@ -24,6 +42,7 @@ export function Settings() {
         </div>
         <UpdateApp />
       </section>
+      <Ingredients stores={stores} ingredients={ingredients} save={saveIngredient} />
       {addingPhone && <AddPhone onClose={() => setAddingPhone(false)} />}
     </main>
   );

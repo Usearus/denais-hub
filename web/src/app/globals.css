@@ -58,6 +58,38 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; }
 .setting + .setting { border-top: 1px solid var(--hh-border-subtle); }
 .setting h2 { font: 400 26px/32px var(--display); }
+.settings .card + .card { margin-top: 24px; }
+.settings .setting:first-child { padding-top: 0; }
+.settings .setting:last-child { padding-bottom: 0; }
+.store-list { display: flex; flex-direction: column; }
+.store-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--hh-border-subtle); }
+.store-row.moving { background: var(--hh-surface-sunken); border-radius: 14px; }
+.store-row strong { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+.handle { display: grid; gap: 4px; place-content: center; width: 56px; height: 56px; margin-left: -16px; cursor: grab; touch-action: none; }
+.handle i { width: 20px; height: 2px; border-radius: 1px; background: var(--hh-text-secondary); }
+.count { color: var(--hh-text-secondary); }
+.swatch { flex: none; width: 40px; height: 40px; padding: 0; border: 2px solid; border-radius: 50%; }
+button.swatch { width: 56px; height: 56px; }
+button.swatch[aria-pressed="true"] { outline: 3px solid var(--hh-action-primary-bg); outline-offset: 2px; }
+.sheet .chips:has(.swatch) { gap: 16px; padding: 5px; }
+.search { padding-left: 52px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666b78' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M16.5 16.5L21 21'/%3E%3C/svg%3E") 16px center / 24px no-repeat var(--hh-surface-card); }
+.ingredient { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(56px, 1fr); align-items: center; gap: 12px; min-height: 72px; border-top: 1px solid var(--hh-border-subtle); }
+.ingredient.head { min-height: 48px; border-top: 0; color: var(--hh-text-secondary); font-size: 16px; }
+.ingredient > span:last-child { color: var(--hh-text-secondary); }
+.ingredient .name { padding: 0; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.ingredient .name::after { content: ""; position: absolute; inset: 0; } /* the whole row opens it */
+.picker { position: relative; z-index: 1; justify-self: start; max-width: 100%; }
+.picker.open { z-index: 2; }
+.picker .chip { max-width: 100%; padding-right: 40px; text-align: left; position: relative; }
+.picker .chip::after { content: ""; position: absolute; right: 18px; top: 50%; width: 8px; height: 8px; border: solid; border-width: 0 2px 2px 0; transform: translateY(-70%) rotate(45deg); }
+.picker.open .chip { outline: 2px solid var(--hh-action-primary-bg); }
+.menu { position: absolute; top: calc(100% + 8px); left: 0; min-width: 240px; max-width: 320px; padding: 8px; border-radius: 20px; background: var(--hh-surface-raised); box-shadow: 0 8px 32px rgb(20 30 50 / 18%); scroll-margin: 24px; }
+.menu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 0 14px; border-radius: 14px; font-weight: 600; text-align: left; }
+.menu button[aria-pressed="true"] { background: var(--hh-tint-sky-fill); }
+.menu i { flex: none; width: 16px; height: 16px; border-radius: 50%; }
+.none { padding: 24px 0; color: var(--hh-text-secondary); }
+.toast.problem { z-index: 3; min-height: 56px; color: var(--hh-status-overdue-text); font-weight: 600; }
+.button.danger { background: var(--hh-status-overdue-fill); color: var(--hh-status-overdue-text); }
 
 /* Setup code and sign-in */
 .gate { display: flex; flex-direction: column; align-items: center; padding-top: calc(56px + env(safe-area-inset-top)); background: linear-gradient(160deg, var(--hh-wallpaper-start), var(--hh-wallpaper-middle) 50%, var(--hh-wallpaper-end)); text-align: center; }
@@ -86,6 +118,10 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .sheet .close { width: 48px; height: 48px; font-size: 30px; }
 .sheet label, .sheet .label { display: block; margin: 16px 0 8px; font-size: 15px; font-weight: 600; }
 .sheet .button { width: 100%; }
+.sheet:focus { outline: none; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 8px; }
+.actions .first { margin-right: auto; }
+.sheet .actions .button { width: auto; }
 .stepper { display: flex; align-items: center; gap: 16px; }
 .stepper button { width: 56px; height: 56px; border-radius: 50%; background: var(--hh-surface-sunken); font-size: 26px; }
 .stepper output { min-width: 36px; text-align: center; font-size: 22px; }
@@ -120,5 +156,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   .link { min-height: 56px; font-size: 18px; }
   .sheet { width: 560px; margin: 120px auto auto; border-radius: 32px; }
   .sheet-body { padding: 32px; }
+  .sheet.form { width: 720px; max-width: calc(100% - 48px); }
+  .sheet.form h2 { font-size: 40px; line-height: 48px; }
   .chip { min-height: 56px; }
 }
