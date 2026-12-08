@@ -43,6 +43,7 @@ import org.json.JSONObject
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var offline: View
+    private lateinit var updater: Updater
     private val handler = Handler(Looper.getMainLooper())
     private val retry = Runnable { load() }
 
@@ -63,6 +64,9 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        updater = Updater(this) { result ->
+            web.evaluateJavascript("dispatchEvent(new CustomEvent('launcher-update', { detail: '$result' }))", null)
+        }
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -99,6 +103,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        updater.close()
         web.destroy()
         super.onDestroy()
     }
@@ -287,6 +292,12 @@ class MainActivity : Activity() {
                 )
             }
         }
+
+        @JavascriptInterface
+        fun version(): Int = BuildConfig.VERSION_CODE
+
+        @JavascriptInterface
+        fun update() = runOnUiThread { updater.start(address) }
 
         @JavascriptInterface
         fun exitToAndroid() = runOnUiThread { openHomeSettings() }

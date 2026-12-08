@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { COOKIE, DbError, getState, hash, newCode, newToken, rpc } from "@/lib/db";
+import { BUILD, COOKIE, DbError, getState, hash, newCode, newToken, rpc } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +54,9 @@ export async function GET(request: NextRequest, { params }: Context) {
   return run(async () => {
     if (action === "state") {
       const state = await getState(token);
-      return reply(state, state.access === "none" ? undefined : token);
+      const response = reply(state, state.access === "none" ? undefined : token);
+      response.headers.set("X-Home-Hub-Build", BUILD);
+      return response;
     }
     if (action === "ingredients") return reply(await rpc("list_ingredients", { p_token: hash(token ?? "") }));
     return NextResponse.json({ error: "Not found" }, { status: 404 });

@@ -1,6 +1,13 @@
 export type LauncherApp = { id: string; name: string };
 
-type Bridge = { listApps(): string; openApp(id: string): void; exitToAndroid(): void };
+type Bridge = {
+  listApps(): string;
+  openApp(id: string): void;
+  exitToAndroid(): void;
+  // From launcher version 4 on.
+  version?(): number;
+  update?(): void;
+};
 
 // Present only inside the tablet launcher (see home-hub/launcher).
 export function getLauncher(): Bridge | null {

@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "@/lib/api";
+import { api, serverBuild } from "@/lib/api";
 import { appIconUrl, getLauncher, listApps, type LauncherApp } from "@/lib/launcher";
 import type { FullState, HubState, Item } from "@/lib/types";
-import { Account, AddItem, AddPhone } from "./dialogs";
+import { Account, AddItem } from "./dialogs";
+import { Settings } from "./settings";
 import { Avatar, Pair, SignIn } from "./sign-in";
 
 type Change = (action: string, body: unknown, optimistic: (state: FullState) => FullState) => Promise<boolean>;
 
-export function Hub({ initialState }: { initialState: HubState }) {
+export function Hub({ build, initialState }: { build: string; initialState: HubState }) {
   const [state, setState] = useState(initialState);
   const [offline, setOffline] = useState(false);
   // Bumped on every change so a refresh that started earlier can't undo it.
@@ -27,8 +28,12 @@ export function Hub({ initialState }: { initialState: HubState }) {
   }, []);
 
   useEffect(() => {
-    const ifVisible = () => {
-      if (!document.hidden) refresh();
+    const ifVisible = async () => {
+      if (document.hidden) return;
+      await refresh();
+      // The tablet never closes the app, so pick up a new version when nothing is open.
+      const busy = window.location.hash || document.querySelector("dialog[open], .toast, .gate");
+      if (serverBuild && serverBuild !== build && !busy) window.location.reload();
     };
     // The tablet is always on, so this also sets how much of Vercel's free plan it uses.
     const poll = setInterval(ifVisible, 10_000);
@@ -37,7 +42,7 @@ export function Hub({ initialState }: { initialState: HubState }) {
       clearInterval(poll);
       document.removeEventListener("visibilitychange", ifVisible);
     };
-  }, [refresh]);
+  }, [refresh, build]);
 
   /** Shows the change right away, then whatever the server saved. */
   const change: Change = async (action, body, optimistic) => {
@@ -86,8 +91,8 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
   const { items, stores, kind, profile } = state;
   const [now, setNow] = useState<Date | null>(null);
   const [apps, setApps] = useState<LauncherApp[] | null>(null);
-  const [showApps, setShowApps] = useState(false);
-  const [dialog, setDialog] = useState<"item" | "phone" | "account" | null>(null);
+  const [screen, setScreen] = useState("");
+  const [dialog, setDialog] = useState<"item" | "account" | null>(null);
   const [cleared, setCleared] = useState<Item[]>([]);
   const [failed, setFailed] = useState(false);
   const close = () => setDialog(null);
@@ -102,9 +107,9 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
   useEffect(() => {
     if (getLauncher()) setApps(listApps());
     const sync = () => {
-      const open = window.location.hash === "#apps" && getLauncher() !== null;
-      if (open) setApps(listApps());
-      setShowApps(open);
+      const { hash } = window.location;
+      if (hash === "#apps" && getLauncher()) setApps(listApps());
+      setScreen(hash);
     };
     sync();
     window.addEventListener("hashchange", sync);
@@ -146,7 +151,9 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
     await save("clear-items", { ids, cleared: false }, (s) => ({ ...s, items: [...s.items, ...back] }));
   }
 
-  if (showApps && apps) {
+  if (screen === "#settings" && kind === "tablet") return <Settings />;
+
+  if (screen === "#apps" && apps) {
     return (
       <main className="screen">
         <header className="apps-header">
@@ -178,8 +185,8 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
           <time>{now?.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/, "")}</time>
         </div>
         {kind === "tablet" && (
-          <button className="button glass" onClick={() => setDialog("phone")}>
-            Add phone
+          <button className="button glass" onClick={() => (window.location.hash = "settings")}>
+            Settings
           </button>
         )}
       </header>
@@ -261,7 +268,6 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
         </div>
       )}
       {dialog === "item" && <AddItem stores={stores} onAdded={onSaved} onClose={close} />}
-      {dialog === "phone" && <AddPhone onClose={close} />}
       {dialog === "account" && profile && <Account profile={profile} onDone={refresh} onClose={close} />}
     </main>
   );

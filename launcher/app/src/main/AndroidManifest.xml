@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets the launcher install its own updates. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <queries>
         <intent>
@@ -14,7 +17,8 @@
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
         android:label="Home Hub"
-        android:theme="@style/HomeHub">
+        android:theme="@style/HomeHub"
+        android:usesCleartextTraffic="${allowHttp}">
         <activity
             android:name=".MainActivity"
             android:clearTaskOnLaunch="true"
@@ -33,5 +37,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <receiver
+            android:name=".UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

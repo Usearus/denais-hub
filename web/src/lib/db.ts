@@ -3,6 +3,9 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { HubState } from "./types";
 
+/** Changes with every deployment, so open screens know to reload. */
+export const BUILD = process.env.VERCEL_GIT_COMMIT_SHA ?? "local";
+
 export const COOKIE = "home_hub_device";
 
 export class DbError extends Error {

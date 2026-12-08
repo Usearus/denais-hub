@@ -11,8 +11,9 @@ android {
         applicationId = "com.homehub.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = property("launcherVersion").toString().toInt()
+        versionName = "0.${property("launcherVersion")}"
+        manifestPlaceholders["allowHttp"] = property("allowHttp").toString()
         buildConfigField("String", "HOME_HUB_URL", "\"${property("homeHubUrl")}\"")
     }
     buildFeatures { buildConfig = true }
