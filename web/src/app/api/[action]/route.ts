@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { BUILD, COOKIE, DbError, getState, hash, newCode, newToken, photos, rpc } from "@/lib/db";
 import { fetchImage, MAX_IMAGE } from "@/lib/fetch-image";
-import { CATEGORIES, STORE_COLORS } from "@/lib/types";
+import { CATEGORIES, SLOTS, STORE_COLORS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +40,18 @@ function list<T>(value: unknown, max: number, read: (value: Body) => T): T[] {
 
 function amount(value: unknown): number {
   if (typeof value !== "number" || !(value >= 0.001 && value < 100_000)) throw new BadRequest();
+  return value;
+}
+
+function day(value: unknown): string {
+  if (typeof value !== "string" || !/^20\d\d-\d\d-\d\d$/.test(value)) throw new BadRequest();
+  const date = new Date(`${value}T00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) throw new BadRequest();
+  return value;
+}
+
+function slot(value: unknown): string {
+  if (typeof value !== "string" || !Object.hasOwn(SLOTS, value)) throw new BadRequest();
   return value;
 }
 
@@ -120,6 +132,11 @@ export async function GET(request: NextRequest, { params }: Context) {
     }
     if (action === "ingredients") return reply(await rpc("list_ingredients", { p_token: hash(token ?? "") }));
     if (action === "recipes") return reply(await rpc("list_recipes", { p_token: hash(token ?? "") }));
+    if (action === "meals") {
+      const [from, to] = ["from", "to"].map((name) => day(request.nextUrl.searchParams.get(name)));
+      if (Date.parse(to) - Date.parse(from) > 150 * 24 * 60 * 60 * 1000) throw new BadRequest();
+      return reply(await rpc("list_meals", { p_token: hash(token ?? ""), p_from: from, p_to: to }));
+    }
     if (action === "photo") {
       const path = photoPath(request.nextUrl.searchParams.get("path"));
       await rpc("require_device", { p_token: hash(token ?? "") });
@@ -198,6 +215,20 @@ const actions: Record<string, (body: Body, p_token: string) => Promise<unknown>>
   "save-recipe": async (body, p_token) =>
     rpc("save_recipe", { p_token, p_id: optional(body.id, uuid), p_recipe: recipe(body) }),
   "delete-recipe": async (body, p_token) => rpc("delete_recipe", { p_token, p_id: uuid(body.id) }),
+  "add-meal": async (body, p_token) => {
+    const p_recipe_id = optional(body.recipeId, uuid);
+    const p_title = p_recipe_id ? null : text(body.title, 100);
+    return rpc("add_meal", { p_token, p_id: uuid(body.id), p_date: day(body.date), p_slot: slot(body.slot), p_recipe_id, p_title });
+  },
+  "move-meal": async (body, p_token) =>
+    rpc("move_meal", {
+      p_token,
+      p_date: day(body.date),
+      p_slot: slot(body.slot),
+      p_to_date: day(body.toDate),
+      p_to_slot: slot(body.toSlot),
+    }),
+  "remove-meal": async (body, p_token) => rpc("remove_meal", { p_token, p_id: uuid(body.id) }),
   "delete-ingredient": async (body, p_token) => rpc("delete_ingredient", { p_token, p_id: uuid(body.id) }),
 };
 

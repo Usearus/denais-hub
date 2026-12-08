@@ -1,6 +1,14 @@
 // Screens live in the address: #recipes, #recipes/ID, #recipes/ID/edit. Each level is one
 // step in the browser's history, so Back goes up a level and Home knows how far to go.
+// A recipe opened elsewhere is #plan/ID or #today/ID, or #home:ID from the home screen,
+// which is only one step away.
 const depth = () => (window.location.hash ? window.location.hash.split("/").length : 0);
+
+/** The recipe an address is for, and the section it was opened from. */
+export function readRecipe(hash: string) {
+  const [, from, id, edit] = hash.match(/^#(recipes|plan|today|home)(?:[/:]([^/]+)(\/edit)?)?$/) ?? [];
+  return from && (id || from === "recipes") ? { from, id, edit: !!edit } : null;
+}
 
 /** Switches section; "" is the home screen. */
 export function goTo(section: string) {

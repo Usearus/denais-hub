@@ -7,22 +7,23 @@ import { LATEST_LAUNCHER } from "@/lib/launcher-version";
 import { AddPhone } from "./dialogs";
 import type { Change } from "./hub";
 import { Ingredients, useIngredients } from "./ingredients";
-import { Rail } from "./rail";
+import { Menu } from "./rail";
 import { Stores } from "./stores";
 
 type SettingsProps = {
+  kind: "tablet" | "phone";
   stores: Store[];
   offline: boolean;
   change: Change;
   onSaved: (state: HubState) => void;
 };
 
-export function Settings({ stores, offline, change, onSaved }: SettingsProps) {
+export function Settings({ kind, stores, offline, change, onSaved }: SettingsProps) {
   const [ingredients, saveIngredient] = useIngredients();
   const [addingPhone, setAddingPhone] = useState(false);
   return (
-    <main className="screen settings with-rail">
-      <Rail current="settings" />
+    <main className={`screen settings ${kind === "tablet" ? "with-rail" : "with-tabs"}`}>
+      <Menu kind={kind} current="settings" />
       <header className="apps-header">
         <button className="button no-rail" onClick={() => window.history.back()}>
           Home
@@ -35,15 +36,18 @@ export function Settings({ stores, offline, change, onSaved }: SettingsProps) {
         </p>
       )}
       <Stores stores={stores} ingredients={ingredients} change={change} onSaved={onSaved} />
-      <section className="card">
-        <div className="setting">
-          <h2>Phones</h2>
-          <button className="button" onClick={() => setAddingPhone(true)}>
-            Add phone
-          </button>
-        </div>
-        <UpdateApp />
-      </section>
+      {/* Only the tablet may let a new phone in. */}
+      {kind === "tablet" && (
+        <section className="card">
+          <div className="setting">
+            <h2>Phones</h2>
+            <button className="button" onClick={() => setAddingPhone(true)}>
+              Add phone
+            </button>
+          </div>
+          <UpdateApp />
+        </section>
+      )}
       <Ingredients stores={stores} ingredients={ingredients} save={saveIngredient} />
       {addingPhone && <AddPhone onClose={() => setAddingPhone(false)} />}
     </main>

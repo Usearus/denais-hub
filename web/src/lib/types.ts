@@ -34,6 +34,19 @@ export const CATEGORIES: Record<string, string> = {
   snack_dessert: "Snack/Dessert",
   drink: "Drink",
 };
+export const SLOTS = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" };
+export type Slot = keyof typeof SLOTS;
+/** One dish. With no recipeId there is nothing to open: "Eating out" (custom), or a deleted recipe. */
+export type Meal = {
+  id: string;
+  date: string;
+  slot: Slot;
+  recipeId: string | null;
+  name: string;
+  custom: boolean;
+  photoPath: string | null;
+  photoUrl: string | null;
+};
 export type Item = { id: string; name: string; storeId: string; quantity: number; checked: boolean };
 
 export const STORE_COLORS = ["sky", "peach", "mint", "lilac", "butter", "blush"];
@@ -41,6 +54,15 @@ export const STORE_COLORS = ["sky", "peach", "mint", "lilac", "butter", "blush"]
 export type HubState =
   | { access: "none" }
   | { access: "sign_in"; profiles: Profile[] }
-  | { access: "full"; kind: "tablet" | "phone"; profile: Profile | null; stores: Store[]; items: Item[] };
+  | {
+      access: "full";
+      kind: "tablet" | "phone";
+      profile: Profile | null;
+      stores: Store[];
+      items: Item[];
+      /** Around today; the meal plan loads the rest, again whenever `plan` changes. */
+      meals: Meal[];
+      plan: string;
+    };
 
 export type FullState = Extract<HubState, { access: "full" }>;

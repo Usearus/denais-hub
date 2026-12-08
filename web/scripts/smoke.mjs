@@ -1,7 +1,7 @@
 // End-to-end check against the real database. Removes everything it adds.
 //   node --env-file=.env.local scripts/smoke.mjs <site> <profiles.json>
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import "./retry-fetch.mjs";
@@ -68,6 +68,16 @@ try {
   assert.equal((await tablet("delete-recipe", { id: made.id })).data.some((r) => r.id === made.id), false);
   console.log(`Tablet: added and deleted a recipe with a photo, ${made.recipes.length - 1} others`);
 
+  const meal = { id: randomUUID(), date: "2099-01-01", slot: "lunch", title: itemName };
+  assert.equal((await stranger("add-meal", meal)).status, 401);
+  const { plan } = (await tablet("add-meal", meal)).data;
+  assert.notEqual((await tablet("move-meal", { ...meal, toDate: "2099-01-02", toSlot: "dinner" })).data.plan, plan);
+  const meals = async () => (await tablet("meals?from=2099-01-01&to=2099-01-02")).data.map((m) => `${m.date} ${m.slot} ${m.name}`);
+  assert.deepEqual(await meals(), [`2099-01-02 dinner ${itemName}`]);
+  await tablet("remove-meal", { id: meal.id });
+  assert.deepEqual(await meals(), []);
+  console.log("Tablet: planned, moved and removed a meal");
+
   for (const { name, code } of JSON.parse(readFileSync(file, "utf8")).profiles) {
     const phone = device();
     const phoneCode = (await tablet("phone-code", {})).data.code;
@@ -82,6 +92,7 @@ try {
   }
   console.log("Passed");
 } finally {
+  await db.from("planned_meals").delete().eq("title", itemName);
   await db.from("shopping_items").delete().eq("name", itemName);
   await db.from("ingredients").delete().eq("name", itemName);
   await db.from("recipes").delete().eq("name", itemName);

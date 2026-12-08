@@ -6,24 +6,20 @@ import { api } from "@/lib/api";
 import { getLauncher } from "@/lib/launcher";
 import { photoSrc } from "@/lib/photos";
 import { CATEGORIES, type Recipe, type Store, STORE_COLORS } from "@/lib/types";
-import { Rail } from "./rail";
+import { Menu } from "./rail";
 import { RecipeForm } from "./recipe-form";
 
 // Kept between visits, so the library opens right away.
 let known: Recipe[] | null = null;
 
-type RecipesProps = { path: string; stores: Store[]; kind: "tablet" | "phone" };
+let saves = 0;
 
-export function Recipes({ path, stores, kind }: RecipesProps) {
+export function useRecipes() {
   const [recipes, setRecipes] = useState(known);
   const [offline, setOffline] = useState(false);
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
-  const scroll = useRef(0);
-  const saves = useRef(0);
 
   const show = (list: Recipe[]) => {
-    saves.current++;
+    saves++;
     known = list;
     setRecipes(list);
   };
@@ -32,10 +28,10 @@ export function Recipes({ path, stores, kind }: RecipesProps) {
     let timer: ReturnType<typeof setTimeout>;
     let open = true;
     const load = () => {
-      const started = saves.current;
+      const started = saves;
       api<Recipe[]>("recipes").then(
         (list) => {
-          if (saves.current === started) known = list;
+          if (saves === started) known = list;
           if (!open) return;
           setRecipes(known);
           setOffline(false);
@@ -54,18 +50,30 @@ export function Recipes({ path, stores, kind }: RecipesProps) {
     };
   }, []);
 
-  const [, id, edit] = path.split("/");
+  return { recipes, offline, show };
+}
+
+const BACK_TO: Record<string, string> = { recipes: "Recipes", plan: "Meal plan", today: "Today", home: "Home" };
+
+/** `from` is the section it was opened from, which is also where Back goes. */
+type RecipesProps = { from: string; id?: string; edit: boolean; stores: Store[]; kind: "tablet" | "phone" };
+
+export function Recipes({ from, id, edit, stores, kind }: RecipesProps) {
+  const { recipes, offline, show } = useRecipes();
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+  const scroll = useRef(0);
   const recipe = recipes?.find((r) => r.id === id);
 
   let screen: ReactNode;
   if (id === "new" || (recipe && edit)) {
     screen = <RecipeForm key={id} recipe={recipe ?? null} stores={stores} kind={kind} onSaved={show} />;
   } else if (recipe) {
-    screen = <Detail key={id} recipe={recipe} stores={stores} />;
+    screen = <Detail key={id} recipe={recipe} stores={stores} from={from} />;
   } else if (id) {
     screen = (
       <header className="apps-header">
-        <BackToRecipes />
+        <Back from={from} />
         {recipes && <p>That recipe was deleted.</p>}
       </header>
     );
@@ -76,8 +84,8 @@ export function Recipes({ path, stores, kind }: RecipesProps) {
   }
 
   return (
-    <main className={kind === "tablet" ? "screen with-rail" : "screen"}>
-      {kind === "tablet" && <Rail current="recipes" />}
+    <main className={kind === "tablet" ? "screen with-rail" : "screen with-tabs"}>
+      <Menu kind={kind} current={from === "home" ? "" : from} />
       {offline && (
         <p className="offline" role="status">
           Can’t reach Home Hub
@@ -173,11 +181,11 @@ export function Photo({ name, src }: { name: string; src: string | null }) {
   );
 }
 
-function BackToRecipes() {
+function Back({ from }: { from: string }) {
   return (
     <button className="back" onClick={() => window.history.back()}>
       <i aria-hidden />
-      Recipes
+      {BACK_TO[from]}
     </button>
   );
 }
@@ -208,19 +216,19 @@ function useKeepAwake() {
   }, []);
 }
 
-function Detail({ recipe, stores }: { recipe: Recipe; stores: Store[] }) {
+function Detail({ recipe, stores, from }: { recipe: Recipe; stores: Store[]; from: string }) {
   useKeepAwake();
   useLayoutEffect(() => {
     window.scrollTo(0, 0); // newer browsers return a promise, so no shorthand
   }, []);
   const edit = () => {
-    window.location.hash = `recipes/${recipe.id}/edit`;
+    window.location.hash += "/edit";
   };
 
   return (
     <>
       <header className="apps-header">
-        <BackToRecipes />
+        <Back from={from} />
         <button className="button" onClick={edit}>
           Edit
         </button>

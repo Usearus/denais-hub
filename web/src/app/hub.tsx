@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, serverBuild } from "@/lib/api";
+import { dayOf, longDay } from "@/lib/days";
 import { appIconUrl, getLauncher, listApps, type LauncherApp } from "@/lib/launcher";
-import { goTo } from "@/lib/nav";
+import { goTo, readRecipe } from "@/lib/nav";
 import type { FullState, HubState, Item } from "@/lib/types";
 import { Account, AddItem } from "./dialogs";
-import { Rail } from "./rail";
+import { type SaveMeal, TodayMeals } from "./meals";
+import { Plan, type PlanView } from "./plan";
+import { Menu } from "./rail";
 import { Recipes } from "./recipes";
 import { Settings } from "./settings";
 import { Avatar, Pair, SignIn } from "./sign-in";
@@ -35,7 +38,7 @@ export function Hub({ build, initialState }: { build: string; initialState: HubS
       if (document.hidden) return;
       await refresh();
       // The tablet never closes the app, so pick up a new version when nothing is open.
-      const busy = window.location.hash || document.querySelector("dialog[open], .toast, .gate");
+      const busy = !/^(#plan|#today)?$/.test(window.location.hash) || document.querySelector("dialog[open], .toast, .gate");
       if (serverBuild && serverBuild !== build && !busy) window.location.reload();
     };
     // The tablet is always on, so this also sets how much of Vercel's free plan it uses.
@@ -91,10 +94,11 @@ type HomeProps = {
 };
 
 function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
-  const { items, stores, kind, profile } = state;
+  const { items, stores, kind, profile, meals } = state;
   const [now, setNow] = useState<Date | null>(null);
   const [apps, setApps] = useState<LauncherApp[] | null>(null);
   const [screen, setScreen] = useState("");
+  const [planView, setPlanView] = useState<PlanView>({ day: null, month: false });
   const [dialog, setDialog] = useState<"item" | "account" | null>(null);
   const [cleared, setCleared] = useState<Item[]>([]);
   const [failed, setFailed] = useState(false);
@@ -113,6 +117,7 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
       const { hash } = window.location;
       if (hash === "#apps" && getLauncher()) setApps(listApps());
       setScreen(hash);
+      if (!hash.startsWith("#plan")) setPlanView({ day: null, month: false });
       if (!hash.startsWith("#recipes")) window.scrollTo(0, 0);
     };
     sync();
@@ -158,16 +163,49 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
     await save("clear-items", { ids, cleared: false }, (s) => ({ ...s, items: [...s.items, ...back] }));
   }
 
-  if (/^#recipes(\/|$)/.test(screen)) return <Recipes path={screen} stores={stores} kind={kind} />;
+  const saveMeal: SaveMeal = (action, body, optimistic) =>
+    save(action, body, (s) => ({ ...s, meals: optimistic(s.meals) }));
 
-  if (screen === "#settings" && kind === "tablet") {
-    return <Settings stores={stores} offline={offline} change={change} onSaved={onSaved} />;
+  const recipe = readRecipe(screen);
+  if (recipe) return <Recipes {...recipe} stores={stores} kind={kind} />;
+
+  const today = now && dayOf(now);
+  const notice = (offline || failed) && (
+    <p className="offline" role="status">
+      {offline ? "Can’t reach Home Hub" : "That didn’t save. Try again."}
+    </p>
+  );
+
+  if (screen === "#plan" && today) {
+    return (
+      <Plan today={today} version={state.plan} kind={kind} view={planView} notice={notice} saveMeal={saveMeal} onView={setPlanView} />
+    );
+  }
+
+  if (screen === "#today" && kind === "phone" && today) {
+    return (
+      <main className="screen with-tabs">
+        <Menu kind={kind} current="today" />
+        {notice}
+        <header className="apps-header">
+          <div className="title">
+            <h1>Today</h1>
+            <p className="summary">{longDay(today)}</p>
+          </div>
+        </header>
+        <TodayMeals date={today} meals={meals} save={saveMeal} onRecipe={(id) => (window.location.hash = `today/${id}`)} />
+      </main>
+    );
+  }
+
+  if (screen === "#settings") {
+    return <Settings kind={kind} stores={stores} offline={offline} change={change} onSaved={onSaved} />;
   }
 
   if (screen === "#apps" && apps) {
     return (
       <main className="screen with-rail">
-        <Rail current="apps" />
+        <Menu kind={kind} current="apps" />
         <header className="apps-header">
           <button className="button no-rail" onClick={() => window.history.back()}>
             Home
@@ -190,8 +228,8 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
   const checked = items.length - left;
 
   return (
-    <main className={kind === "tablet" ? "screen home with-rail" : "screen home"}>
-      {kind === "tablet" && <Rail current="" />}
+    <main className={kind === "tablet" ? "screen home with-rail" : "screen home with-tabs"}>
+      <Menu kind={kind} current="" />
       <header className="clock">
         <div>
           <p>{now?.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
@@ -199,10 +237,13 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
         </div>
       </header>
 
-      {(offline || failed) && (
-        <p className="offline" role="status">
-          {offline ? "Can’t reach Home Hub" : "That didn’t save. Try again."}
-        </p>
+      {notice}
+
+      {kind === "tablet" && today && (
+        <section className="card todays">
+          <h2>Today’s meals</h2>
+          <TodayMeals date={today} meals={meals} save={saveMeal} onRecipe={(id) => (window.location.hash = `home:${id}`)} />
+        </section>
       )}
 
       <section className="card shopping">

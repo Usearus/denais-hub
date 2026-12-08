@@ -64,6 +64,7 @@ export function EditLine({ line, bad, stores, ingredients, onChange, onChoose, o
       <input
         className="input"
         aria-label="Amount"
+        placeholder="Amount"
         value={line.amount}
         maxLength={15}
         autoComplete="off"
@@ -78,6 +79,7 @@ export function EditLine({ line, bad, stores, ingredients, onChange, onChoose, o
       <input
         className="input"
         aria-label="Ingredient"
+        placeholder="Ingredient"
         value={line.name}
         maxLength={80}
         autoComplete="off"
