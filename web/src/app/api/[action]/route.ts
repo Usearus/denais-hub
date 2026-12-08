@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
-import { BUILD, COOKIE, DbError, getState, hash, newCode, newToken, rpc } from "@/lib/db";
-import { STORE_COLORS } from "@/lib/types";
+import { BUILD, COOKIE, DbError, getState, hash, newCode, newToken, photos, rpc } from "@/lib/db";
+import { fetchImage, MAX_IMAGE } from "@/lib/fetch-image";
+import { CATEGORIES, STORE_COLORS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +32,55 @@ function color(value: unknown): string {
 }
 
 const optional = <T>(value: unknown, read: (value: unknown) => T) => (value == null ? null : read(value));
+
+function list<T>(value: unknown, max: number, read: (value: Body) => T): T[] {
+  if (!Array.isArray(value) || value.length > max || value.some((v) => typeof v !== "object" || v === null)) throw new BadRequest();
+  return value.map(read);
+}
+
+function amount(value: unknown): number {
+  if (typeof value !== "number" || !(value >= 0.001 && value < 100_000)) throw new BadRequest();
+  return value;
+}
+
+const PHOTO_PATH = /^recipes\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.jpg$/;
+
+function photoPath(value: unknown): string {
+  if (typeof value !== "string" || !PHOTO_PATH.test(value)) throw new BadRequest();
+  return value;
+}
+
+function link(value: unknown): string {
+  const url = text(value, 2000);
+  if (!/^https:\/\//i.test(url) || !URL.canParse(url)) throw new BadRequest();
+  return url;
+}
+
+function recipe(body: Body) {
+  if (typeof body.category !== "string" || !Object.hasOwn(CATEGORIES, body.category)) throw new BadRequest();
+  const photo = body.photo as Body | undefined;
+  return {
+    name: text(body.name, 100),
+    category: body.category,
+    servings: optional(body.servings, (n) => {
+      if (!Number.isInteger(n) || (n as number) < 1 || (n as number) > 99) throw new BadRequest();
+      return n;
+    }),
+    notes: optional(body.notes, (notes) => text(notes, 5000)),
+    steps: list(body.steps, 100, (s) => ({ section: optional(s.section, (v) => text(v, 100)), text: text(s.text, 5000) })),
+    ingredients: list(body.ingredients, 200, (l) => ({
+      ingredientId: optional(l.ingredientId, uuid),
+      section: optional(l.section, (v) => text(v, 100)),
+      quantity: optional(l.quantity, amount),
+      quantityMax: optional(l.quantityMax, amount),
+      unit: optional(l.unit, (v) => text(v, 20)),
+      note: optional(l.note, (v) => text(v, 500)),
+      optional: flag(l.optional),
+      text: optional(l.text, (v) => text(v, 500)),
+    })),
+    ...(photo && { photo: { path: photoPath(photo.path), url: optional(photo.url, link) } }),
+  };
+}
 
 function reply(data: unknown, token?: string) {
   const response = NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
@@ -68,7 +119,41 @@ export async function GET(request: NextRequest, { params }: Context) {
       return response;
     }
     if (action === "ingredients") return reply(await rpc("list_ingredients", { p_token: hash(token ?? "") }));
+    if (action === "recipes") return reply(await rpc("list_recipes", { p_token: hash(token ?? "") }));
+    if (action === "photo") {
+      const path = photoPath(request.nextUrl.searchParams.get("path"));
+      await rpc("require_device", { p_token: hash(token ?? "") });
+      const { data } = await photos().download(path);
+      if (!data) return NextResponse.json({ error: "Not found" }, { status: 404 });
+      return new Response(data, {
+        headers: {
+          "Content-Type": "image/jpeg",
+          "X-Content-Type-Options": "nosniff",
+          "Cache-Control": "private, max-age=31536000, immutable", // a new photo gets a new path
+        },
+      });
+    }
     return NextResponse.json({ error: "Not found" }, { status: 404 });
+  });
+}
+
+async function savePhoto(request: NextRequest) {
+  await rpc("require_device", { p_token: hash(request.cookies.get(COOKIE)?.value ?? "") });
+  const data = new Uint8Array(await request.arrayBuffer());
+  if (data.length > MAX_IMAGE || data[0] !== 0xff || data[1] !== 0xd8 || data[2] !== 0xff) throw new BadRequest();
+  const path = `recipes/${randomUUID()}.jpg`;
+  const { error } = await photos().upload(path, data, { contentType: "image/jpeg" });
+  if (error) throw error;
+  return reply({ path });
+}
+
+/** The image itself, so the screen can preview and shrink it. */
+async function openLink(request: NextRequest, body: Body) {
+  await rpc("require_device", { p_token: hash(request.cookies.get(COOKIE)?.value ?? "") });
+  const image = await fetchImage(link(body.url)).catch(() => null);
+  if (!image) return NextResponse.json({ error: "Not an image" }, { status: 422 });
+  return new Response(image.data, {
+    headers: { "Content-Type": image.type, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" },
   });
 }
 
@@ -110,13 +195,17 @@ const actions: Record<string, (body: Body, p_token: string) => Promise<unknown>>
       p_store_id: uuid(body.storeId),
       p_unit: optional(body.unit, (unit) => text(unit, 20)),
     }),
+  "save-recipe": async (body, p_token) =>
+    rpc("save_recipe", { p_token, p_id: optional(body.id, uuid), p_recipe: recipe(body) }),
+  "delete-recipe": async (body, p_token) => rpc("delete_recipe", { p_token, p_id: uuid(body.id) }),
   "delete-ingredient": async (body, p_token) => rpc("delete_ingredient", { p_token, p_id: uuid(body.id) }),
 };
 
 export async function POST(request: NextRequest, { params }: Context) {
   const { action } = await params;
   return run(async () => {
-    // Other sites can't send JSON here without the browser asking first.
+    // Other sites can't send JSON or a JPEG here without the browser asking first.
+    if (action === "photo" && request.headers.get("content-type") === "image/jpeg") return savePhoto(request);
     if (!request.headers.get("content-type")?.startsWith("application/json")) throw new BadRequest();
     const body: unknown = await request.json().catch(() => null);
     if (typeof body !== "object" || body === null) throw new BadRequest();
@@ -127,6 +216,7 @@ export async function POST(request: NextRequest, { params }: Context) {
       const paired = await rpc<boolean>("pair_device", { p_code: hash(code), p_token: hash(token) });
       return reply({ paired }, paired ? token : undefined);
     }
+    if (action === "photo-link") return openLink(request, body as Body);
     if (!Object.hasOwn(actions, action)) return NextResponse.json({ error: "Not found" }, { status: 404 });
     return reply(await actions[action](body as Body, hash(request.cookies.get(COOKIE)?.value ?? "")));
   });

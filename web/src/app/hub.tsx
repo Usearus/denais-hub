@@ -3,8 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, serverBuild } from "@/lib/api";
 import { appIconUrl, getLauncher, listApps, type LauncherApp } from "@/lib/launcher";
+import { goTo } from "@/lib/nav";
 import type { FullState, HubState, Item } from "@/lib/types";
 import { Account, AddItem } from "./dialogs";
+import { Rail } from "./rail";
+import { Recipes } from "./recipes";
 import { Settings } from "./settings";
 import { Avatar, Pair, SignIn } from "./sign-in";
 
@@ -110,8 +113,12 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
       const { hash } = window.location;
       if (hash === "#apps" && getLauncher()) setApps(listApps());
       setScreen(hash);
+      if (!hash.startsWith("#recipes")) window.scrollTo(0, 0);
     };
     sync();
+    window.history.scrollRestoration = "manual"; // screens look after their own
+    // The launcher calls this when Home is pressed.
+    (window as unknown as { homeHubHome: () => void }).homeHubHome = () => goTo("");
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
@@ -151,15 +158,18 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
     await save("clear-items", { ids, cleared: false }, (s) => ({ ...s, items: [...s.items, ...back] }));
   }
 
+  if (/^#recipes(\/|$)/.test(screen)) return <Recipes path={screen} stores={stores} kind={kind} />;
+
   if (screen === "#settings" && kind === "tablet") {
     return <Settings stores={stores} offline={offline} change={change} onSaved={onSaved} />;
   }
 
   if (screen === "#apps" && apps) {
     return (
-      <main className="screen">
+      <main className="screen with-rail">
+        <Rail current="apps" />
         <header className="apps-header">
-          <button className="button" onClick={() => window.history.back()}>
+          <button className="button no-rail" onClick={() => window.history.back()}>
             Home
           </button>
           <h1>Apps</h1>
@@ -180,17 +190,13 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
   const checked = items.length - left;
 
   return (
-    <main className="screen home">
+    <main className={kind === "tablet" ? "screen home with-rail" : "screen home"}>
+      {kind === "tablet" && <Rail current="" />}
       <header className="clock">
         <div>
           <p>{now?.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
           <time>{now?.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/, "")}</time>
         </div>
-        {kind === "tablet" && (
-          <button className="button glass" onClick={() => (window.location.hash = "settings")}>
-            Settings
-          </button>
-        )}
       </header>
 
       {(offline || failed) && (

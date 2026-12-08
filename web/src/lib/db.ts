@@ -36,6 +36,11 @@ export async function rpc<T>(name: string, args: Record<string, unknown>): Promi
   return data as T;
 }
 
+export function photos() {
+  client ??= connect();
+  return client.storage.from("home-hub-photos");
+}
+
 export const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 export const newToken = () => randomBytes(32).toString("base64url");
 

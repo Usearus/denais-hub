@@ -1,1 +1,1 @@
-export const LATEST_LAUNCHER = 4;
+export const LATEST_LAUNCHER = 5;

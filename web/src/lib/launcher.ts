@@ -7,6 +7,8 @@ type Bridge = {
   // From launcher version 4 on.
   version?(): number;
   update?(): void;
+  // From version 5 on, which can also open the photo picker.
+  keepAwake?(on: boolean): void;
 };
 
 // Present only inside the tablet launcher (see home-hub/launcher).

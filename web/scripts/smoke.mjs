@@ -14,21 +14,23 @@ const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_R
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const itemName = `Smoke test ${randomBytes(4).toString("hex")}`;
 const tokens = [];
+const photos = [];
 
 function device() {
   let cookie = "";
-  return async (action, body) => {
+  return async (action, body, type = "application/json") => {
     const response = await fetch(`${site}/api/${action}`, {
       method: body ? "POST" : "GET",
-      headers: { cookie, "content-type": "application/json" },
-      body: body && JSON.stringify(body),
+      headers: { cookie, "content-type": type },
+      body: body && (type === "application/json" ? JSON.stringify(body) : body),
     });
     const set = response.headers.get("set-cookie")?.split(";")[0];
     if (set && set !== cookie) {
       cookie = set;
       tokens.push(hash(set.split("=")[1]));
     }
-    return { status: response.status, data: await response.json() };
+    const json = response.headers.get("content-type")?.includes("json");
+    return { status: response.status, data: json ? await response.json() : await response.arrayBuffer() };
   };
 }
 
@@ -56,6 +58,16 @@ try {
   assert.equal(left.data.some((i) => i.name === itemName), false);
   console.log("Tablet: added and deleted an ingredient");
 
+  const { path } = (await tablet("photo", new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), "image/jpeg")).data;
+  photos.push(path);
+  const recipe = { name: itemName, category: "main", steps: [{ text: "Cook" }], ingredients: [], photo: { path, url: null } };
+  const made = (await tablet("save-recipe", recipe)).data;
+  assert.equal(made.recipes.find((r) => r.id === made.id).photoPath, path);
+  assert.equal((await tablet(`photo?path=${path}`)).data.byteLength, 4);
+  assert.equal((await stranger(`photo?path=${path}`)).status, 401);
+  assert.equal((await tablet("delete-recipe", { id: made.id })).data.some((r) => r.id === made.id), false);
+  console.log(`Tablet: added and deleted a recipe with a photo, ${made.recipes.length - 1} others`);
+
   for (const { name, code } of JSON.parse(readFileSync(file, "utf8")).profiles) {
     const phone = device();
     const phoneCode = (await tablet("phone-code", {})).data.code;
@@ -72,6 +84,8 @@ try {
 } finally {
   await db.from("shopping_items").delete().eq("name", itemName);
   await db.from("ingredients").delete().eq("name", itemName);
+  await db.from("recipes").delete().eq("name", itemName);
+  if (photos.length) await db.storage.from("home-hub-photos").remove(photos);
   if (tokens.length) await db.from("devices").delete().in("token_hash", tokens);
   await db.from("devices").delete().eq("name", "Smoke test");
 }

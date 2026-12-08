@@ -21,9 +21,12 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -53,6 +56,7 @@ class MainActivity : Activity() {
         web.stopLoading()
     }
     private var failed = false
+    private var photoChosen: ValueCallback<Array<Uri>>? = null
     private var freshLoad = false
 
     private val prefs by lazy { getSharedPreferences("home_hub", MODE_PRIVATE) }
@@ -74,6 +78,7 @@ class MainActivity : Activity() {
             setBackgroundColor(getColor(R.color.canvas))
             addJavascriptInterface(Bridge(), "HomeHubLauncher")
             webViewClient = Client()
+            webChromeClient = PhotoPicker()
         }
         offline = offlineScreen().apply { visibility = View.GONE }
         setContentView(FrameLayout(this).apply {
@@ -92,7 +97,8 @@ class MainActivity : Activity() {
     /** Pressing Home while Home Hub is open goes back to its first screen. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.hasCategory(Intent.CATEGORY_HOME)) web.evaluateJavascript("if (location.hash) history.back()", null)
+        if (!intent.hasCategory(Intent.CATEGORY_HOME)) return
+        web.evaluateJavascript("window.homeHubHome ? homeHubHome() : location.hash && history.back()", null)
     }
 
     @Deprecated("Deprecated in Java")
@@ -108,8 +114,18 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != PICK_PHOTO) return
+        photoChosen?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
+        photoChosen = null
+    }
+
     private fun load() {
         handler.removeCallbacks(retry)
+        keepAwake(false)
         failed = false
         freshLoad = true
         web.loadUrl(address)
@@ -124,6 +140,11 @@ class MainActivity : Activity() {
         offline.visibility = View.VISIBLE
         handler.removeCallbacks(retry)
         handler.postDelayed(retry, 15_000)
+    }
+
+    private fun keepAwake(on: Boolean) {
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (on) window.addFlags(flag) else window.clearFlags(flag)
     }
 
     private fun isHomeHub(url: Uri): Boolean {
@@ -261,6 +282,22 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Lets the web app's photo button open Android's picker. */
+    private inner class PhotoPicker : WebChromeClient() {
+        override fun onShowFileChooser(view: WebView, chosen: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+            photoChosen?.onReceiveValue(null)
+            photoChosen = chosen
+            try {
+                @Suppress("DEPRECATION")
+                startActivityForResult(params.createIntent(), PICK_PHOTO)
+            } catch (_: ActivityNotFoundException) {
+                photoChosen = null
+                return false
+            }
+            return true
+        }
+    }
+
     private fun iconPng(id: String): ByteArray? = try {
         val icon = packageManager.getActivityIcon(ComponentName.unflattenFromString(id)!!)
         val bitmap = Bitmap.createBitmap(176, 176, Bitmap.Config.ARGB_8888)
@@ -293,6 +330,10 @@ class MainActivity : Activity() {
             }
         }
 
+        /** While a recipe is open. */
+        @JavascriptInterface
+        fun keepAwake(on: Boolean) = runOnUiThread { this@MainActivity.keepAwake(on) }
+
         @JavascriptInterface
         fun version(): Int = BuildConfig.VERSION_CODE
 
@@ -301,5 +342,9 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun exitToAndroid() = runOnUiThread { openHomeSettings() }
+    }
+
+    private companion object {
+        const val PICK_PHOTO = 2
     }
 }

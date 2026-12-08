@@ -7,6 +7,7 @@ import { LATEST_LAUNCHER } from "@/lib/launcher-version";
 import { AddPhone } from "./dialogs";
 import type { Change } from "./hub";
 import { Ingredients, useIngredients } from "./ingredients";
+import { Rail } from "./rail";
 import { Stores } from "./stores";
 
 type SettingsProps = {
@@ -20,9 +21,10 @@ export function Settings({ stores, offline, change, onSaved }: SettingsProps) {
   const [ingredients, saveIngredient] = useIngredients();
   const [addingPhone, setAddingPhone] = useState(false);
   return (
-    <main className="screen settings">
+    <main className="screen settings with-rail">
+      <Rail current="settings" />
       <header className="apps-header">
-        <button className="button" onClick={() => window.history.back()}>
+        <button className="button no-rail" onClick={() => window.history.back()}>
           Home
         </button>
         <h1>Settings</h1>

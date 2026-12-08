@@ -6,9 +6,9 @@ import type { Ingredient, Store } from "@/lib/types";
 import { Sheet } from "./dialogs";
 import { saveError } from "./stores";
 
-const UNITS = ["lb", "oz", "cup", "tbsp", "tsp", "can", "bag", "clove", "bunch", "jar", "bottle", "box", "package", "slice"];
+export const UNITS = ["lb", "oz", "cup", "tbsp", "tsp", "can", "bag", "clove", "bunch", "jar", "bottle", "box", "package", "slice"];
 
-type Save = (action: string, body: unknown, optimistic?: (list: Ingredient[]) => Ingredient[]) => Promise<void>;
+export type Save = (action: string, body: unknown, optimistic?: (list: Ingredient[]) => Ingredient[]) => Promise<Ingredient[]>;
 
 export function useIngredients(): [Ingredient[] | null, Save] {
   const [ingredients, setIngredients] = useState<Ingredient[] | null>(null);
@@ -41,6 +41,7 @@ export function useIngredients(): [Ingredient[] | null, Save] {
     try {
       const list = await api<Ingredient[]>(action, body);
       if (mine === latest.current) setIngredients(list);
+      return list;
     } catch (problem) {
       if (optimistic) load().catch(() => {});
       throw problem;
@@ -187,10 +188,18 @@ function StorePicker({ stores, ingredient, open, onOpen, onPick }: StorePickerPr
   );
 }
 
-type IngredientFormProps = { ingredient: Ingredient | null; stores: Store[]; save: Save; onClose: () => void };
+type IngredientFormProps = {
+  ingredient: Ingredient | null;
+  stores: Store[];
+  save: Save;
+  /** For a new ingredient. */
+  startName?: string;
+  onAdded?: (ingredient: Ingredient) => void;
+  onClose: () => void;
+};
 
-function IngredientForm({ ingredient, stores, save, onClose }: IngredientFormProps) {
-  const [name, setName] = useState(ingredient?.name ?? "");
+export function IngredientForm({ ingredient, stores, save, startName = "", onAdded, onClose }: IngredientFormProps) {
+  const [name, setName] = useState(ingredient?.name ?? startName);
   const [storeId, setStoreId] = useState(ingredient?.storeId ?? stores[0]?.id);
   const [unit, setUnit] = useState(ingredient?.unit ?? null);
   const [deleting, setDeleting] = useState(false);
@@ -205,7 +214,9 @@ function IngredientForm({ ingredient, stores, save, onClose }: IngredientFormPro
     setBusy(true);
     setError("");
     try {
-      await save(action, body);
+      const list = await save(action, body);
+      const added = list.find((i) => i.name.toLowerCase() === name.trim().toLowerCase());
+      if (added) onAdded?.(added);
       onClose();
     } catch (problem) {
       setError(saveError(problem, name));
@@ -243,7 +254,7 @@ function IngredientForm({ ingredient, stores, save, onClose }: IngredientFormPro
   }
 
   return (
-    <Sheet key="edit" title={ingredient ? "Edit ingredient" : "Add ingredient"} form typing={!ingredient} onClose={onClose}>
+    <Sheet key="edit" title={ingredient ? "Edit ingredient" : "Add ingredient"} form typing={!ingredient && !startName} onClose={onClose}>
       <form onSubmit={submit}>
         <label htmlFor="ingredient-name">Name</label>
         <input id="ingredient-name" className="input" value={name} maxLength={80} autoComplete="off" onChange={(e) => setName(e.target.value)} />
