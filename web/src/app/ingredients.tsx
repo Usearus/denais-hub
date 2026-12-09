@@ -4,6 +4,7 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import { api } from "@/lib/api";
 import type { Ingredient, Store } from "@/lib/types";
 import { Sheet } from "./dialogs";
+import { Back } from "./rail";
 import { saveError } from "./stores";
 
 export const UNITS = ["lb", "oz", "cup", "tbsp", "tsp", "can", "bag", "clove", "bunch", "jar", "bottle", "box", "package", "slice"];
@@ -82,13 +83,14 @@ export function Ingredients({ stores, ingredients, save }: IngredientsProps) {
   const found = ingredients?.filter((i) => i.name.toLowerCase().includes(query));
 
   return (
-    <section className="card ingredients">
-      <div className="setting">
-        <h2>Ingredients</h2>
-        <button className="button" disabled={!ingredients} onClick={() => setEditing("new")}>
-          Add ingredient
+    <>
+      <header className="apps-header">
+        <Back />
+        <h1>Ingredients</h1>
+        <button className="button primary" aria-label="Add ingredient" disabled={!ingredients} onClick={() => setEditing("new")}>
+          Add
         </button>
-      </div>
+      </header>
       <input
         type="search"
         className="input search"
@@ -102,31 +104,33 @@ export function Ingredients({ stores, ingredients, save }: IngredientsProps) {
           That didn’t save. Try again.
         </p>
       )}
-      <div className="ingredient head">
-        <span>Ingredient</span>
-        <span>Usual store</span>
-        <span>Unit</span>
-      </div>
-      {found?.map((ingredient) => (
-        <div key={ingredient.id} className="ingredient">
-          <button className="name" onClick={() => setEditing(ingredient)}>
-            {ingredient.name}
-          </button>
-          <StorePicker
-            stores={stores}
-            ingredient={ingredient}
-            open={choosing === ingredient.id}
-            onOpen={(open) => setChoosing(open ? ingredient.id : null)}
-            onPick={(storeId) => setStore(ingredient, storeId)}
-          />
-          <span>{ingredient.unit ?? "each"}</span>
+      <section className="card ingredients">
+        <div className="ingredient head">
+          <span>Ingredient</span>
+          <span>Usual store</span>
+          <span>Unit</span>
         </div>
-      ))}
-      {found?.length === 0 && <p className="none">No ingredients found</p>}
+        {found?.map((ingredient) => (
+          <div key={ingredient.id} className="ingredient">
+            <button className="name" onClick={() => setEditing(ingredient)}>
+              {ingredient.name}
+            </button>
+            <StorePicker
+              stores={stores}
+              ingredient={ingredient}
+              open={choosing === ingredient.id}
+              onOpen={(open) => setChoosing(open ? ingredient.id : null)}
+              onPick={(storeId) => setStore(ingredient, storeId)}
+            />
+            <span>{ingredient.unit ?? "each"}</span>
+          </div>
+        ))}
+        {found?.length === 0 && <p className="none">No ingredients found</p>}
+      </section>
       {editing && (
         <IngredientForm ingredient={editing === "new" ? null : editing} stores={stores} save={save} onClose={() => setEditing(null)} />
       )}
-    </section>
+    </>
   );
 }
 

@@ -2,15 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, serverBuild } from "@/lib/api";
-import { dayOf, longDay } from "@/lib/days";
+import { dayOf } from "@/lib/days";
 import { appIconUrl, getLauncher, listApps, type LauncherApp } from "@/lib/launcher";
-import { goTo, readCreate, readRecipe } from "@/lib/nav";
+import { goTo, readCreate, readRecipe, readTab } from "@/lib/nav";
 import type { FullState, HubState, Item } from "@/lib/types";
 import { CreateList, type FromPlan } from "./create-list";
 import { Account, AddItem } from "./dialogs";
 import { Icon, type SaveMeal, TodayMeals } from "./meals";
 import { Plan, type PlanView } from "./plan";
-import { Menu } from "./rail";
+import { Back, Menu } from "./rail";
 import { Recipes } from "./recipes";
 import { Settings } from "./settings";
 import { Shopping } from "./shopping";
@@ -40,7 +40,7 @@ export function Hub({ build, initialState }: { build: string; initialState: HubS
       if (document.hidden) return;
       await refresh();
       // The tablet never closes the app, so pick up a new version when nothing is open.
-      const busy = !/^(#plan|#today|#shopping)?$/.test(window.location.hash) || document.querySelector("dialog[open], .popover, .toast, .gate");
+      const busy = !/^(#plan|#shopping)?$/.test(window.location.hash) || document.querySelector("dialog[open], .popover, .toast, .gate");
       if (serverBuild && serverBuild !== build && !busy) window.location.reload();
     };
     // The tablet is always on, so this also sets how much of Vercel's free plan it uses.
@@ -95,11 +95,23 @@ type HomeProps = {
   onSaved: (state: HubState) => void;
 };
 
-function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
+/** The tabs stay put while the screens change, so they can slide. */
+function Home(props: HomeProps) {
+  const [screen, setScreen] = useState("");
+  return (
+    <>
+      <Menu kind={props.state.kind} {...readTab(screen)} />
+      <Screen {...props} screen={screen} onScreen={setScreen} />
+    </>
+  );
+}
+
+type ScreenProps = HomeProps & { screen: string; onScreen: (hash: string) => void };
+
+function Screen({ screen, onScreen, state, offline, change, refresh, onSaved }: ScreenProps) {
   const { items, stores, kind, profile, meals } = state;
   const [now, setNow] = useState<Date | null>(null);
   const [apps, setApps] = useState<LauncherApp[] | null>(null);
-  const [screen, setScreen] = useState("");
   const [planView, setPlanView] = useState<PlanView>({ day: null, month: false });
   const [dialog, setDialog] = useState<"item" | "account" | null>(null);
   const [cleared, setCleared] = useState<Item[]>([]);
@@ -119,7 +131,7 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
     const sync = () => {
       const { hash } = window.location;
       if (hash === "#apps" && getLauncher()) setApps(listApps());
-      setScreen(hash);
+      onScreen(hash);
       if (!hash.startsWith("#plan")) setPlanView({ day: null, month: false });
       if (!hash.startsWith("#recipes")) window.scrollTo(0, 0);
     };
@@ -129,7 +141,7 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
     (window as unknown as { homeHubHome: () => void }).homeHubHome = () => goTo("");
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
-  }, []);
+  }, [onScreen]);
 
   useEffect(() => {
     if (!cleared.length) return;
@@ -165,7 +177,7 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
     const saved = await save("add-from-plan", list, (s) => s);
     if (!saved) return false;
     setAdded(list.items.length);
-    goTo(kind === "tablet" ? "shopping" : "");
+    goTo("shopping");
     return true;
   }
 
@@ -212,34 +224,16 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
     );
   }
 
-  if (screen === "#today" && kind === "phone" && today) {
-    return (
-      <main className="screen with-tabs">
-        <Menu kind={kind} current="today" />
-        {notice}
-        <header className="apps-header">
-          <div className="title">
-            <h1>Today</h1>
-            <p className="summary">{longDay(today)}</p>
-          </div>
-        </header>
-        <TodayMeals date={today} meals={meals} save={saveMeal} onRecipe={(id) => (window.location.hash = `today/${id}`)} />
-      </main>
-    );
-  }
-
-  if (screen === "#settings") {
-    return <Settings kind={kind} stores={stores} offline={offline} change={change} onSaved={onSaved} />;
+  const settings = screen.match(/^#settings(?:\/(stores|ingredients))?$/);
+  if (settings) {
+    return <Settings page={settings[1]} kind={kind} stores={stores} offline={offline} change={change} onSaved={onSaved} />;
   }
 
   if (screen === "#apps" && apps) {
     return (
-      <main className="screen with-rail">
-        <Menu kind={kind} current="apps" />
+      <main className="screen">
         <header className="apps-header">
-          <button className="button no-rail" onClick={() => window.history.back()}>
-            Home
-          </button>
+          <Back />
           <h1>Apps</h1>
           <button className="button" onClick={() => getLauncher()?.exitToAndroid()}>
             Exit to Android
@@ -254,20 +248,6 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
     );
   }
 
-  const shopping = (
-    <Shopping
-      items={items}
-      stores={stores}
-      profile={profile}
-      kind={kind}
-      onCheck={toggle}
-      onQuantity={setQuantity}
-      onClear={clearChecked}
-      onAdd={() => setDialog("item")}
-      onFromPlan={() => (window.location.hash = screen ? "shopping/create" : "create")}
-      onAccount={() => setDialog("account")}
-    />
-  );
   const popups = (
     <>
       {cleared.length > 0 && (
@@ -289,37 +269,43 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
     </>
   );
 
-  if (screen === "#shopping" && kind === "tablet") {
+  const room = kind === "tablet" ? "with-rail" : "with-tabs";
+  if (screen === "#shopping") {
     return (
-      <main className="screen with-rail list-screen">
-        <Menu kind={kind} current="shopping" />
+      <main className={`screen list-screen ${room}`}>
         {notice}
-        {shopping}
+        <Shopping
+          items={items}
+          stores={stores}
+          profile={profile}
+          kind={kind}
+          onCheck={toggle}
+          onQuantity={setQuantity}
+          onClear={clearChecked}
+          onAdd={() => setDialog("item")}
+          onFromPlan={() => (window.location.hash = "shopping/create")}
+          onAccount={() => setDialog("account")}
+        />
         {popups}
       </main>
     );
   }
 
   return (
-    <main className={kind === "tablet" ? "screen home with-rail" : "screen home with-tabs"}>
-      <Menu kind={kind} current="" />
+    <main className={`screen home ${room}`}>
       <header className="clock">
         <div>
-          <p>{now?.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
           <time>{now?.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/, "")}</time>
+          <p>{now?.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
         </div>
+        <button className="arrow" aria-label="Settings" onClick={() => (window.location.hash = "settings")}>
+          <Icon path={SLIDERS} />
+        </button>
       </header>
 
       {notice}
 
-      {kind === "tablet" && today && (
-        <section className="card todays">
-          <h2>Today’s meals</h2>
-          <TodayMeals date={today} meals={meals} save={saveMeal} onRecipe={(id) => (window.location.hash = `home:${id}`)} />
-        </section>
-      )}
-
-      {shopping}
+      {today && <TodayMeals date={today} meals={meals} save={saveMeal} onRecipe={(id) => (window.location.hash = `home:${id}`)} />}
 
       {apps && (
         <nav className="card dock" aria-label="Apps">
@@ -342,6 +328,8 @@ function Home({ state, offline, change, refresh, onSaved }: HomeProps) {
     </main>
   );
 }
+
+const SLIDERS = "M4 8h8m5 0h3M4 16h3m5 0h8M14.5 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9.5 13.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z";
 
 function AppButton({ app }: { app: LauncherApp }) {
   return (

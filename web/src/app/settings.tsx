@@ -7,10 +7,13 @@ import { LATEST_LAUNCHER } from "@/lib/launcher-version";
 import { AddPhone } from "./dialogs";
 import type { Change } from "./hub";
 import { Ingredients, useIngredients } from "./ingredients";
-import { Menu } from "./rail";
+import { Icon } from "./meals";
+import { Back } from "./rail";
 import { Stores } from "./stores";
 
 type SettingsProps = {
+  /** "stores", "ingredients", or the list of them. */
+  page?: string;
   kind: "tablet" | "phone";
   stores: Store[];
   offline: boolean;
@@ -18,24 +21,39 @@ type SettingsProps = {
   onSaved: (state: HubState) => void;
 };
 
-export function Settings({ kind, stores, offline, change, onSaved }: SettingsProps) {
+export function Settings({ page, kind, stores, offline, change, onSaved }: SettingsProps) {
   const [ingredients, saveIngredient] = useIngredients();
   const [addingPhone, setAddingPhone] = useState(false);
+  const notice = offline && (
+    <p className="offline" role="status">
+      Can’t reach Home Hub
+    </p>
+  );
+
+  if (page) {
+    return (
+      <main className="screen settings">
+        {notice}
+        {page === "stores" ? (
+          <Stores stores={stores} ingredients={ingredients} change={change} onSaved={onSaved} />
+        ) : (
+          <Ingredients stores={stores} ingredients={ingredients} save={saveIngredient} />
+        )}
+      </main>
+    );
+  }
+
   return (
-    <main className={`screen settings ${kind === "tablet" ? "with-rail" : "with-tabs"}`}>
-      <Menu kind={kind} current="settings" />
+    <main className="screen settings">
+      {notice}
       <header className="apps-header">
-        <button className="button no-rail" onClick={() => window.history.back()}>
-          Home
-        </button>
+        <Back />
         <h1>Settings</h1>
       </header>
-      {offline && (
-        <p className="offline" role="status">
-          Can’t reach Home Hub
-        </p>
-      )}
-      <Stores stores={stores} ingredients={ingredients} change={change} onSaved={onSaved} />
+      <section className="card">
+        <PageRow page="stores" name="Stores" count={stores.length} />
+        <PageRow page="ingredients" name="Ingredients" count={ingredients?.length} />
+      </section>
       {/* Only the tablet may let a new phone in. */}
       {kind === "tablet" && (
         <section className="card">
@@ -48,9 +66,18 @@ export function Settings({ kind, stores, offline, change, onSaved }: SettingsPro
           <UpdateApp />
         </section>
       )}
-      <Ingredients stores={stores} ingredients={ingredients} save={saveIngredient} />
       {addingPhone && <AddPhone onClose={() => setAddingPhone(false)} />}
     </main>
+  );
+}
+
+function PageRow({ page, name, count }: { page: string; name: string; count?: number }) {
+  return (
+    <button className="setting page-row" onClick={() => (window.location.hash = `settings/${page}`)}>
+      <h2>{name}</h2>
+      <span className="count">{count}</span>
+      <Icon path="M9.5 6l6 6-6 6" />
+    </button>
   );
 }
 

@@ -5,6 +5,7 @@ import { api, ApiError } from "@/lib/api";
 import { type HubState, type Ingredient, type Store, STORE_COLORS } from "@/lib/types";
 import { Sheet } from "./dialogs";
 import type { Change } from "./hub";
+import { Back } from "./rail";
 
 type StoresProps = {
   stores: Store[];
@@ -44,58 +45,61 @@ export function Stores({ stores, ingredients, change, onSaved }: StoresProps) {
   }
 
   return (
-    <section className="card">
-      <div className="setting">
-        <h2>Stores</h2>
-        <button className="button" onClick={() => setEditing("new")}>
-          Add store
+    <>
+      <header className="apps-header">
+        <Back />
+        <h1>Stores</h1>
+        <button className="button primary" aria-label="Add store" onClick={() => setEditing("new")}>
+          Add
         </button>
-      </div>
+      </header>
       {failed && (
         <p className="error" role="alert">
           That didn’t save. Try again.
         </p>
       )}
-      <div className="store-list" ref={list}>
-        {stores.map((store) => {
-          const count = ingredients?.filter((i) => i.storeId === store.id).length;
-          return (
-            // Dragging changes only the CSS order, so the touched element stays put in the page.
-            <div key={store.id} className={drag?.id === store.id ? "store-row moving" : "store-row"} style={{ order: ids.indexOf(store.id) }}>
-              <button
-                className="handle"
-                aria-label={`Move ${store.name}`}
-                onPointerDown={(event) => {
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                  setDrag({ ids, id: store.id });
-                }}
-                onPointerMove={dragTo}
-                onPointerUp={() => {
-                  setDrag(null);
-                  if (drag) saveOrder(drag.ids);
-                }}
-                onPointerCancel={() => setDrag(null)}
-                onKeyDown={(event) => {
-                  const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
-                  if (!step) return;
-                  event.preventDefault();
-                  saveOrder(moved(store.id, ids.indexOf(store.id) + step));
-                }}
-              >
-                <i />
-                <i />
-                <i />
-              </button>
-              <span className="swatch" style={swatch(store.color)} />
-              <strong>{store.name}</strong>
-              <span className="count">{count !== undefined && `${count} ${count === 1 ? "ingredient" : "ingredients"}`}</span>
-              <button className="button" aria-label={`Edit ${store.name}`} onClick={() => setEditing(store)}>
-                Edit
-              </button>
-            </div>
-          );
-        })}
-      </div>
+      <section className="card">
+        <div className="store-list" ref={list}>
+          {stores.map((store) => {
+            const count = ingredients?.filter((i) => i.storeId === store.id).length;
+            return (
+              // Dragging changes only the CSS order, so the touched element stays put in the page.
+              <div key={store.id} className={drag?.id === store.id ? "store-row moving" : "store-row"} style={{ order: ids.indexOf(store.id) }}>
+                <button
+                  className="handle"
+                  aria-label={`Move ${store.name}`}
+                  onPointerDown={(event) => {
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    setDrag({ ids, id: store.id });
+                  }}
+                  onPointerMove={dragTo}
+                  onPointerUp={() => {
+                    setDrag(null);
+                    if (drag) saveOrder(drag.ids);
+                  }}
+                  onPointerCancel={() => setDrag(null)}
+                  onKeyDown={(event) => {
+                    const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+                    if (!step) return;
+                    event.preventDefault();
+                    saveOrder(moved(store.id, ids.indexOf(store.id) + step));
+                  }}
+                >
+                  <i />
+                  <i />
+                  <i />
+                </button>
+                <span className="swatch" style={swatch(store.color)} />
+                <strong>{store.name}</strong>
+                <span className="count">{count !== undefined && `${count} ${count === 1 ? "ingredient" : "ingredients"}`}</span>
+                <button className="button" aria-label={`Edit ${store.name}`} onClick={() => setEditing(store)}>
+                  Edit
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
       {editing && (
         <StoreForm
           store={editing === "new" ? null : editing}
@@ -104,7 +108,7 @@ export function Stores({ stores, ingredients, change, onSaved }: StoresProps) {
           onClose={() => setEditing(null)}
         />
       )}
-    </section>
+    </>
   );
 }
 

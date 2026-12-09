@@ -7,7 +7,7 @@ import { photoSrc } from "@/lib/photos";
 import type { Ingredient, Meal, Recipe, Store } from "@/lib/types";
 import { Stepper } from "./dialogs";
 import { Icon, SLOT_NAMES } from "./meals";
-import { Menu } from "./rail";
+import { Back } from "./rail";
 import { Photo, useRecipes } from "./recipes";
 import { ItemRow, Options } from "./shopping";
 
@@ -150,7 +150,6 @@ export function CreateList({ review, today, version, kind, stores, notice, onAdd
     window.scrollTo(0, 0);
   }
 
-  const back = () => window.history.back();
   const steps = (
     <ol className="steps">
       {["Pick dates", "Review items", "Done"].map((name, n) => (
@@ -162,8 +161,7 @@ export function CreateList({ review, today, version, kind, stores, notice, onAdd
     </ol>
   );
   const frame = (header: ReactNode, content: ReactNode) => (
-    <main className={kind === "tablet" ? "screen with-rail create" : "screen with-tabs create"}>
-      <Menu kind={kind} current={kind === "tablet" ? "shopping" : ""} />
+    <main className="screen create">
       {notice}
       {header}
       {steps}
@@ -174,13 +172,11 @@ export function CreateList({ review, today, version, kind, stores, notice, onAdd
   if (!review) {
     return frame(
       <header className="apps-header">
+        <Back />
         <div className="title">
           <h1>Create shopping list</h1>
           <p className="summary">From the meal plan</p>
         </div>
-        <button className="button" onClick={back}>
-          Cancel
-        </button>
       </header>,
       <>
         <div className="chips on-canvas">
@@ -241,6 +237,7 @@ export function CreateList({ review, today, version, kind, stores, notice, onAdd
 
   return frame(
     <header className="apps-header form-header">
+      <Back />
       <div className="title">
         <h1>Review items</h1>
         <p className="summary">
@@ -248,9 +245,6 @@ export function CreateList({ review, today, version, kind, stores, notice, onAdd
           {ready && `, ${mealCount}`}
         </p>
       </div>
-      <button className="button" onClick={back}>
-        Back
-      </button>
       <button className="button primary" disabled={busy || !ready || !items.length} onClick={submit}>
         Add {items.length} {items.length === 1 ? "item" : "items"}
       </button>

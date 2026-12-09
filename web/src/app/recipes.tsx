@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { getLauncher } from "@/lib/launcher";
 import { photoSrc } from "@/lib/photos";
 import { CATEGORIES, type Recipe, type Store, STORE_COLORS } from "@/lib/types";
-import { Menu } from "./rail";
+import { Back } from "./rail";
 import { RecipeForm } from "./recipe-form";
 
 // Kept between visits, so the library opens right away.
@@ -53,12 +53,9 @@ export function useRecipes() {
   return { recipes, offline, show };
 }
 
-const BACK_TO: Record<string, string> = { recipes: "Recipes", plan: "Meal plan", today: "Today", home: "Home" };
+type RecipesProps = { id?: string; edit: boolean; stores: Store[]; kind: "tablet" | "phone" };
 
-/** `from` is the section it was opened from, which is also where Back goes. */
-type RecipesProps = { from: string; id?: string; edit: boolean; stores: Store[]; kind: "tablet" | "phone" };
-
-export function Recipes({ from, id, edit, stores, kind }: RecipesProps) {
+export function Recipes({ id, edit, stores, kind }: RecipesProps) {
   const { recipes, offline, show } = useRecipes();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
@@ -69,11 +66,11 @@ export function Recipes({ from, id, edit, stores, kind }: RecipesProps) {
   if (id === "new" || (recipe && edit)) {
     screen = <RecipeForm key={id} recipe={recipe ?? null} stores={stores} kind={kind} onSaved={show} />;
   } else if (recipe) {
-    screen = <Detail key={id} recipe={recipe} stores={stores} from={from} />;
+    screen = <Detail key={id} recipe={recipe} stores={stores} />;
   } else if (id) {
     screen = (
       <header className="apps-header">
-        <Back from={from} />
+        <Back />
         {recipes && <p>That recipe was deleted.</p>}
       </header>
     );
@@ -84,8 +81,7 @@ export function Recipes({ from, id, edit, stores, kind }: RecipesProps) {
   }
 
   return (
-    <main className={kind === "tablet" ? "screen with-rail" : "screen with-tabs"}>
-      <Menu kind={kind} current={from === "home" ? "" : from} />
+    <main className={id ? "screen" : `screen ${kind === "tablet" ? "with-rail" : "with-tabs"}`}>
       {offline && (
         <p className="offline" role="status">
           Can’t reach Home Hub
@@ -125,9 +121,6 @@ function Library({ recipes, search, category, scroll, onSearch, onCategory }: Li
   return (
     <>
       <header className="apps-header">
-        <button className="button no-rail" onClick={() => window.history.back()}>
-          Home
-        </button>
         <div className="title">
           <h1>Recipes</h1>
           <p className="summary">{found && `${found.length} ${found.length === 1 ? "recipe" : "recipes"}`}</p>
@@ -181,15 +174,6 @@ export function Photo({ name, src }: { name: string; src: string | null }) {
   );
 }
 
-function Back({ from }: { from: string }) {
-  return (
-    <button className="back" onClick={() => window.history.back()}>
-      <i aria-hidden />
-      {BACK_TO[from]}
-    </button>
-  );
-}
-
 /** The screen stays on while a recipe is open. */
 function useKeepAwake() {
   useEffect(() => {
@@ -216,7 +200,7 @@ function useKeepAwake() {
   }, []);
 }
 
-function Detail({ recipe, stores, from }: { recipe: Recipe; stores: Store[]; from: string }) {
+function Detail({ recipe, stores }: { recipe: Recipe; stores: Store[] }) {
   useKeepAwake();
   useLayoutEffect(() => {
     window.scrollTo(0, 0); // newer browsers return a promise, so no shorthand
@@ -227,8 +211,8 @@ function Detail({ recipe, stores, from }: { recipe: Recipe; stores: Store[]; fro
 
   return (
     <>
-      <header className="apps-header">
-        <Back from={from} />
+      <header className="apps-header recipe-header">
+        <Back />
         <button className="button" onClick={edit}>
           Edit
         </button>

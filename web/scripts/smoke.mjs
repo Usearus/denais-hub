@@ -94,6 +94,7 @@ try {
     assert.equal((await phone("sign-in", { profileId: profile.id, pin: code })).data.result, "ok", `${name} signs in`);
     const added = await phone("add-item", { name: itemName, quantity: 1, storeId: stores[0].id });
     const item = added.data.items.find((i) => i.name === itemName && !i.checked);
+    assert.ok((await phone("ingredients")).data.some((i) => i.name === itemName), "a new item is also an ingredient");
     await phone("check-item", { id: item.id, checked: true });
     assert.equal((await tablet("state")).data.items.find((i) => i.id === item.id).checked, true);
     console.log(`${name}: signed in, added and checked an item, tablet saw it`);

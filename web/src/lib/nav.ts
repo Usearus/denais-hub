@@ -1,18 +1,24 @@
 // Screens live in the address: #recipes, #recipes/ID, #recipes/ID/edit. Each level is one
 // step in the browser's history, so Back goes up a level and Home knows how far to go.
-// A recipe opened elsewhere is #plan/ID or #today/ID, or #home:ID from the home screen,
-// which is only one step away.
+// A recipe opened elsewhere is #plan/ID, or #home:ID from Today, which is the home screen
+// and so only one step away.
 const depth = () => (window.location.hash ? window.location.hash.split("/").length : 0);
 
-/** Creating a shopping list: #create from the list at home, or #shopping/create and #plan/create. */
+/** The tab an address belongs to, and whether it is a screen further in, which hides the tabs. */
+export function readTab(hash: string) {
+  const [, section = "", rest] = hash.match(/^#(plan|shopping|recipes)(\/.+)?$/) ?? [];
+  return { section, inside: !!rest || /^#(home:|settings|apps)/.test(hash) };
+}
+
+/** Creating a shopping list: #shopping/create or #plan/create. */
 export function readCreate(hash: string) {
-  const match = hash.match(/^#(?:(?:shopping|plan)\/)?create(\/review)?$/);
+  const match = hash.match(/^#(?:shopping|plan)\/create(\/review)?$/);
   return match && { review: !!match[1] };
 }
 
 /** The recipe an address is for, and the section it was opened from. */
 export function readRecipe(hash: string) {
-  const [, from, id, edit] = hash.match(/^#(recipes|plan|today|home)(?:[/:]([^/]+)(\/edit)?)?$/) ?? [];
+  const [, from, id, edit] = hash.match(/^#(recipes|plan|home)(?:[/:]([^/]+)(\/edit)?)?$/) ?? [];
   return from && (id || from === "recipes") ? { from, id, edit: !!edit } : null;
 }
 

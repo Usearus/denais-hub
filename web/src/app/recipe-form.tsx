@@ -7,6 +7,7 @@ import { photoSrc, uploadPhoto } from "@/lib/photos";
 import { CATEGORIES, type Ingredient, type Recipe, type RecipeLine, type Step, type Store } from "@/lib/types";
 import { Sheet } from "./dialogs";
 import { IngredientForm, useIngredients } from "./ingredients";
+import { Back } from "./rail";
 import { AddPhoto, type NewPhoto } from "./recipe-photo";
 import { EditLine, GrowingText, type Line, NextStep } from "./recipe-rows";
 import { Photo, SectionName } from "./recipes";
@@ -48,7 +49,7 @@ const toDraft = (recipe: Recipe | null): Draft => ({
   steps: recipe?.steps.map((s) => ({ ...s, key: newKey() })) ?? [],
 });
 
-/** Typed-in work survives a trip to another screen; Cancel and Save clear it. */
+/** Typed-in work survives a trip to another screen; Discard and Save clear it. */
 function readDraft(id: string): Draft | null {
   const saved = sessionStorage.getItem(id);
   if (!saved) return null;
@@ -72,7 +73,7 @@ export function RecipeForm({ recipe, stores, kind, onSaved }: RecipeFormProps) {
   const [draft, setDraft] = useState(() => readDraft(draftId) ?? toDraft(recipe));
   const [photo, setPhoto] = useState<NewPhoto | null>(null);
   const [ingredients, saveIngredient] = useIngredients();
-  const [dialog, setDialog] = useState<"photo" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"photo" | "delete" | "discard" | null>(null);
   const [creating, setCreating] = useState<Line | null>(null);
   const [error, setError] = useState("");
   const [badLine, setBadLine] = useState<number | null>(null);
@@ -154,20 +155,21 @@ export function RecipeForm({ recipe, stores, kind, onSaved }: RecipeFormProps) {
     }
   }
 
-  function cancel() {
+  function discard() {
     sessionStorage.removeItem(draftId);
     window.history.back();
   }
+
+  /** The draft is only stored once something changes. */
+  const leave = () => (photo || sessionStorage.getItem(draftId) ? setDialog("discard") : discard());
 
   const shownPhoto = photo?.src ?? (recipe && photoSrc(recipe.photoPath, recipe.photoUrl));
 
   return (
     <>
       <header className="apps-header form-header">
+        <Back onClick={leave} />
         <h1>{recipe ? "Edit recipe" : "New recipe"}</h1>
-        <button className="button" onClick={cancel}>
-          Cancel
-        </button>
         <button className="button primary" disabled={busy} onClick={save}>
           Save
         </button>
@@ -290,6 +292,18 @@ export function RecipeForm({ recipe, stores, kind, onSaved }: RecipeFormProps) {
           }}
           onClose={() => setDialog(null)}
         />
+      )}
+      {dialog === "discard" && (
+        <Sheet title="Discard changes?" form typing={false} onClose={() => setDialog(null)}>
+          <div className="actions">
+            <button className="button" onClick={() => setDialog(null)}>
+              Keep editing
+            </button>
+            <button className="button danger" onClick={discard}>
+              Discard
+            </button>
+          </div>
+        </Sheet>
       )}
       {dialog === "delete" && recipe && (
         <DeleteRecipe

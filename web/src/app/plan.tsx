@@ -8,7 +8,6 @@ import { goTo } from "@/lib/nav";
 import { photoSrc } from "@/lib/photos";
 import { type Meal, type Recipe, SLOTS } from "@/lib/types";
 import { addMeal, Icon, MealDialog, MealPhoto, mealsAt, moveMeal, names, type Place, PLUS, type SaveMeal, SLOT_NAMES, tint } from "./meals";
-import { Menu } from "./rail";
 import { Photo, useRecipes } from "./recipes";
 
 const NEXT = "M9.5 6l6 6-6 6";
@@ -136,7 +135,6 @@ export function Plan({ today, version, kind, view, notice, saveMeal, onView }: P
 
   return (
     <main className={kind === "tablet" ? "screen with-rail plan" : "screen with-tabs"}>
-      <Menu kind={kind} current="plan" />
       {notice}
       <header className="apps-header">
         <div className="title">
