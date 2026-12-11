@@ -74,14 +74,18 @@ type TodayMealsProps = { date: string; meals: Meal[]; save: SaveMeal; onRecipe: 
 /** A planned recipe opens with one tap; anything else opens the meal. */
 export function TodayMeals({ date, meals, save, onRecipe }: TodayMealsProps) {
   const [open, setOpen] = useState<Slot | null>(null);
+  const hour = new Date().getHours();
+  const current = hour < 11 ? 0 : hour < 16 ? 1 : 2; // breakfast, lunch, then dinner
   return (
     <section className="card today-card">
       <h2>Meals</h2>
-      {SLOT_NAMES.map((slot) => {
+      {SLOT_NAMES.map((slot, index) => {
         const dishes = mealsAt(meals, { date, slot });
         const recipeId = dishes.length === 1 ? dishes[0].recipeId : null;
+        const when = index < current ? "past" : index === current ? "now" : "later";
         return (
-          <button key={slot} className="today-meal" onClick={() => (recipeId ? onRecipe(recipeId) : setOpen(slot))}>
+          <button key={slot} className={`today-meal ${when}${dishes.length ? " planned" : ""}`} onClick={() => (recipeId ? onRecipe(recipeId) : setOpen(slot))}>
+            <i className="mark" aria-hidden />
             {dishes.length ? (
               <MealPhoto meal={dishes[0]} />
             ) : (

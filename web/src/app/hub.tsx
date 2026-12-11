@@ -443,7 +443,8 @@ function ListSummary({ items, stores }: { items: Item[]; stores: Store[] }) {
             const count = left.filter((i) => i.storeId === store.id).length;
             return (
               count > 0 && (
-                <span key={store.id} className="chip" style={{ background: `var(--hh-tint-${store.color}-fill)`, color: `var(--hh-tint-${store.color}-text)` }}>
+                <span key={store.id} className="chip">
+                  <i className="dot" style={{ background: `var(--hh-tint-${store.color}-accent)` }} />
                   {store.name} <b>{count}</b>
                 </span>
               )

@@ -1,11 +1,12 @@
 :root {
   --sans: var(--font-inter), system-ui, sans-serif;
   --display: var(--font-serif), Georgia, serif;
+  --mono: var(--font-mono), ui-monospace, monospace;
 }
 * { box-sizing: border-box; margin: 0; }
 html { background: var(--hh-bg-canvas); -webkit-text-size-adjust: 100%; }
 body { font-family: var(--sans); font-size: 17px; line-height: 24px; color: var(--hh-text-primary); -webkit-tap-highlight-color: transparent; }
-h1 { font: 400 34px/42px var(--display); letter-spacing: -0.015em; }
+h1 { font: 600 34px/42px var(--display); letter-spacing: -0.015em; }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--hh-border-focus); outline-offset: 2px; }
 
@@ -67,7 +68,7 @@ mark { border-radius: 4px; background: var(--hh-tint-butter-fill); color: inheri
 
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; }
 .setting + .setting { border-top: 1px solid var(--hh-border-subtle); }
-.setting h2 { font: 400 26px/32px var(--display); }
+.setting h2 { font: 600 26px/32px var(--display); }
 .settings .card + .card { margin-top: 24px; }
 .settings .setting:first-child { padding-top: 0; }
 .settings .setting:last-child { padding-bottom: 0; }
@@ -98,7 +99,7 @@ button.swatch[aria-pressed="true"] { outline: 3px solid var(--hh-action-primary-
 .picker.open .chip { outline: 2px solid var(--hh-action-primary-bg); }
 .menu { position: absolute; top: calc(100% + 8px); left: 0; min-width: 240px; max-width: 320px; padding: 8px; border-radius: 20px; background: var(--hh-surface-raised); box-shadow: var(--hh-shadow-raised); scroll-margin: 24px; }
 .menu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 0 14px; border-radius: 14px; font-weight: 600; text-align: left; }
-.menu button[aria-pressed="true"] { background: var(--hh-tint-sky-fill); }
+.menu button[aria-pressed="true"] { background: var(--hh-nav-selected-bg); }
 .menu i { flex: none; width: 16px; height: 16px; border-radius: 50%; }
 .none { padding: 24px 0; color: var(--hh-text-secondary); }
 .toast.problem { z-index: 3; min-height: 56px; color: var(--hh-status-overdue-text); font-weight: 600; }
@@ -122,7 +123,7 @@ button.swatch[aria-pressed="true"] { outline: 3px solid var(--hh-action-primary-
 .recipe-top { margin-bottom: 24px; }
 .recipe-top .photo { aspect-ratio: 3 / 2; border-radius: 28px; font-size: 140px; }
 .recipe-columns { display: grid; gap: 24px; align-items: start; }
-.recipe-columns h2, .notes h2, .edit-card h2 { margin-bottom: 12px; font: 400 28px/36px var(--display); }
+.recipe-columns h2, .notes h2, .edit-card h2 { margin-bottom: 12px; font: 600 28px/36px var(--display); }
 .recipe-columns h3, .edit-card h3 { margin: 20px 0 4px; color: var(--hh-text-secondary); font-size: 16px; font-weight: 600; }
 .line { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; }
 .line strong { display: block; font-weight: 600; }
@@ -130,7 +131,7 @@ button.swatch[aria-pressed="true"] { outline: 3px solid var(--hh-action-primary-
 .line .note { color: var(--hh-text-secondary); }
 .line > span { flex: none; max-width: 45%; text-align: right; }
 .step { display: flex; gap: 16px; padding: 10px 0; }
-.step i { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--hh-tint-sky-fill); color: var(--hh-tint-sky-text); font-style: normal; font-size: 17px; font-weight: 600; }
+.step i { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--hh-nav-selected-bg); color: var(--hh-nav-selected-text); font-style: normal; font-size: 17px; font-weight: 600; }
 .step p { padding-top: 4px; overflow-wrap: anywhere; }
 .notes { margin-top: 24px; }
 .notes p { white-space: pre-line; }
@@ -171,7 +172,7 @@ textarea.input { padding: 14px 16px; resize: none; overflow: hidden; line-height
 .arrow + .arrow { margin-left: -8px; }
 .today-card { position: relative; padding: 16px; border-radius: 24px; background: var(--hh-surface-card); }
 .today-card + .today-card { margin-top: 16px; }
-.today-card h2 { margin-bottom: 4px; font: 400 24px/30px var(--display); }
+.today-card h2 { margin-bottom: 4px; font: 600 24px/30px var(--display); }
 .today-meal { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 14px; width: 100%; padding: 8px 0; text-align: left; }
 .today-meal + .today-meal { border-top: 1px solid var(--hh-border-subtle); }
 .today-meal .photo { border-radius: 14px; font-size: 30px; }
@@ -201,7 +202,7 @@ textarea.input { padding: 14px 16px; resize: none; overflow: hidden; line-height
 .add-meal .actions { margin-top: 24px; }
 .pick-recipe { min-height: 200px; margin-top: 12px; }
 .pick-recipe button { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px; border-radius: 16px; text-align: left; }
-.pick-recipe button[aria-pressed="true"] { background: var(--hh-tint-sky-fill); box-shadow: 0 0 0 2px var(--hh-action-primary-bg); }
+.pick-recipe button[aria-pressed="true"] { background: var(--hh-nav-selected-bg); box-shadow: 0 0 0 2px var(--hh-action-primary-bg); }
 .pick-recipe strong { font-weight: 600; overflow-wrap: anywhere; }
 .add-meal .actions { position: sticky; bottom: 0; margin: 0 -20px calc(-20px - env(safe-area-inset-bottom)); padding: 12px 20px calc(20px + env(safe-area-inset-bottom)); background: var(--hh-surface-raised); }
 
@@ -227,7 +228,7 @@ textarea.input { padding: 14px 16px; resize: none; overflow: hidden; line-height
 .month b { justify-self: start; min-width: 26px; padding: 0 5px; border-radius: 13px; font-size: 16px; line-height: 26px; font-weight: 500; text-align: center; }
 .month .now b { background: var(--hh-action-primary-bg); color: var(--hh-action-primary-text); }
 .month .outside b { color: var(--hh-text-secondary); }
-.ideas h2 { margin: 24px 0 12px; font: 400 26px/32px var(--display); }
+.ideas h2 { margin: 24px 0 12px; font: 600 26px/32px var(--display); }
 .plan-day button.over { border-radius: 14px; box-shadow: 0 0 0 3px var(--hh-action-primary-bg); }
 .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 16px; }
 .month > button { display: grid; grid-template-rows: 26px repeat(3, 7px); grid-template-columns: minmax(0, 1fr); gap: 3px; padding: 4px 4px 7px; overflow: hidden; border-radius: 12px; background: var(--hh-surface-card); text-align: left; }
@@ -262,7 +263,7 @@ textarea.input { padding: 14px 16px; resize: none; overflow: hidden; line-height
 .popover { position: absolute; z-index: 3; top: calc(100% + 8px); right: 0; width: max-content; max-width: min(440px, 90vw); padding: 20px; border-radius: 24px; background: var(--hh-surface-raised); box-shadow: var(--hh-shadow-raised); scroll-margin: 24px; cursor: default; }
 .popover:focus { outline: none; }
 .option { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.option > span, .buy-at { font: 400 22px/28px var(--display); overflow-wrap: anywhere; }
+.option > span, .buy-at { font: 600 22px/28px var(--display); overflow-wrap: anywhere; }
 .buy-at { margin: 16px 0 12px; }
 .sheet .done { margin-top: 24px; }
 .toast.success { z-index: 5; top: calc(16px + env(safe-area-inset-top)); bottom: auto; gap: 10px; min-height: 56px; background: var(--hh-status-done-fill); color: var(--hh-status-done-text); font-weight: 600; }
@@ -275,7 +276,7 @@ textarea.input { padding: 14px 16px; resize: none; overflow: hidden; line-height
 .steps [aria-current] { color: var(--hh-text-primary); }
 .steps [aria-current] i { background: var(--hh-action-primary-bg); color: var(--hh-action-primary-text); }
 .create .card { margin-top: 16px; padding: 16px; border-radius: 24px; background: var(--hh-surface-card); }
-.create .card h2 { font: 400 24px/30px var(--display); overflow-wrap: anywhere; }
+.create .card h2 { font: 600 24px/30px var(--display); overflow-wrap: anywhere; }
 .calendar header { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
 .calendar h2 { flex: 1; }
 .arrow:disabled { opacity: 0.45; cursor: default; }
@@ -334,7 +335,7 @@ textarea.input { padding: 14px 16px; resize: none; overflow: hidden; line-height
 .sheet::backdrop { background: var(--hh-scrim); }
 .sheet-body { padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); }
 .sheet header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.sheet h2 { font: 400 26px/32px var(--display); }
+.sheet h2 { font: 600 26px/32px var(--display); }
 .sheet .close { width: 48px; height: 48px; font-size: 30px; }
 .sheet label, .sheet .label { display: block; margin: 16px 0 8px; font-size: 15px; font-weight: 600; }
 .sheet .button { width: 100%; }
@@ -444,10 +445,10 @@ textarea.input { padding: 14px 16px; resize: none; overflow: hidden; line-height
   .today-meal { grid-template-columns: 104px minmax(0, 1fr); gap: 24px; padding: 12px 0; }
   .today-meal .photo { border-radius: 20px; font-size: 48px; }
   .today-meal small { font-size: 18px; line-height: 24px; }
-  .today-meal strong { font: 400 28px/36px var(--display); }
+  .today-meal strong { font: 600 28px/36px var(--display); }
   .list-summary h2 button { min-height: 56px; }
   .list-summary .chip { min-height: 48px; }
-  .ideas h2 { margin: 0 0 16px; font: 400 28px/36px var(--display); }
+  .ideas h2 { margin: 0 0 16px; font: 600 28px/36px var(--display); }
   .sheet .when { font-size: 18px; }
   .dish { grid-template-columns: 72px minmax(0, 1fr) auto; gap: 16px; }
   .pick-recipe { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 12px; height: 380px; margin: 12px -6px 0; padding: 6px; overflow-y: auto; }
@@ -465,7 +466,7 @@ textarea.input { padding: 14px 16px; resize: none; overflow: hidden; line-height
   .week { flex: 1; display: grid; grid-template-rows: auto repeat(7, minmax(0, 1fr)); grid-template-columns: 60px repeat(3, minmax(0, 1fr)); gap: 8px; min-height: 0; margin-bottom: 20px; }
   .week > span { color: var(--hh-text-secondary); font-size: 17px; }
   .week-day { display: grid; justify-items: center; align-content: center; gap: 2px; font-size: 17px; color: var(--hh-text-secondary); }
-  .week-day b { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; font: 400 26px/1 var(--display); color: var(--hh-text-primary); }
+  .week-day b { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; font: 600 26px/1 var(--display); color: var(--hh-text-primary); }
   .week-day.now b { background: var(--hh-action-primary-bg); color: var(--hh-action-primary-text); }
   .slot { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 8px; min-width: 0; min-height: 0; padding: 8px; overflow: hidden; border-radius: 20px; background: var(--hh-surface-card); text-align: left; }
   .slot .photo { border-radius: 14px; font-size: 26px; }
@@ -478,7 +479,7 @@ textarea.input { padding: 14px 16px; resize: none; overflow: hidden; line-height
   .month .meal { min-height: 0; padding: 2px 5px; border-radius: 8px; background: var(--shade); font-size: 12px; line-height: 14px; font-weight: 600; }
   .month .meal.past { opacity: 1; }
   .month .meal > span { display: -webkit-box; hyphens: auto; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: break-word; }
-  .day-name { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 56px; margin: -8px 0 8px; padding: 0; font: 400 28px/36px var(--display); text-align: left; }
+  .day-name { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 56px; margin: -8px 0 8px; padding: 0; font: 600 28px/36px var(--display); text-align: left; }
   .day-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .day-slots .slot { min-height: 104px; background: var(--hh-surface-sunken); }
 }
@@ -543,7 +544,7 @@ label.setting { cursor: pointer; }
 @keyframes hh-fade-in { from { opacity: 0; } }
 @keyframes hh-fade-out { to { opacity: 0; } }
 @keyframes hh-sheet-in { from { transform: translateY(100%); } }
-@keyframes hh-sheet-out { to { transform: translateY(100%); box-shadow: 0 0 0 100vmax rgb(20 30 50 / 0%); } }
+@keyframes hh-sheet-out { to { transform: translateY(100%); box-shadow: 0 0 0 100vmax rgb(45 35 20 / 0%); } }
 @keyframes hh-pop-in { from { opacity: 0; scale: 0.95; } }
 @keyframes hh-rise-in { from { opacity: 0; translate: 0 16px; } }
 @keyframes hh-drop-in { from { opacity: 0; translate: 0 -16px; } }
@@ -593,4 +594,53 @@ label.setting { cursor: pointer; }
   :is(.button, .chip, .arrow, .account, .swatch, .close, .row input):active { scale: none; }
   [data-nav]::view-transition-old(root) { animation: hh-fade-out var(--hh-duration-fast) ease-out both; }
   [data-nav]::view-transition-new(root) { animation: hh-fade-in var(--hh-duration-fast) ease-out both; }
+}
+
+/* Warm paper look: mono labels, serif names, a meal timeline, grouped list rows, a pressable main button. */
+/* Big numbers use a softer cut of Fraunces; its largest optical size has hairline strokes. */
+.clock time, .ambient time, .totals b { font-optical-sizing: none; font-variation-settings: "opsz" 36; }
+.clock p, .today-meal small, .store > h2, .shopping > .heading .summary, .plan-day h2 { font-family: var(--mono); font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: var(--hh-text-secondary); }
+.clock p { min-height: 20px; margin-top: 6px; font-size: 14px; line-height: 20px; }
+.shopping > .heading .summary { font-size: 13px; line-height: 18px; }
+.plan-day h2 { font-size: 13px; line-height: 20px; }
+.plan-day h2.now { color: var(--hh-text-link); }
+.dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.store > h2 { align-items: center; padding: 0 4px; margin-bottom: 8px; border-radius: 0; font-size: 13px; line-height: 18px; }
+.store > h2 .dot { margin-right: 8px; vertical-align: 1px; }
+.store-items { padding: 0 12px; border-radius: 20px; background: var(--hh-surface-card); box-shadow: 0 2px 10px rgb(45 35 20 / 5%); }
+.list-summary .chip { gap: 8px; }
+.button.primary { box-shadow: var(--hh-shadow-button); }
+.button.primary:active { background: var(--hh-action-primary-pressed); }
+.tabs { border: 1px solid var(--hh-border-subtle); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.today-meal { grid-template-columns: 22px 64px minmax(0, 1fr); }
+.today-meal + .today-meal { border-top: 0; }
+.today-meal small { font-size: 12px; line-height: 16px; }
+.today-meal strong { font: 600 19px/24px var(--display); }
+.today-meal .mark { position: relative; align-self: stretch; display: grid; place-items: center; }
+.today-meal .mark::before { content: ""; position: absolute; left: calc(50% - 1px); top: -8px; bottom: -8px; width: 2px; background: var(--hh-border-subtle); }
+.today-meal:first-of-type .mark::before { top: 50%; }
+.today-meal:last-of-type .mark::before { bottom: 50%; }
+.today-meal .mark::after { content: ""; position: relative; width: 18px; height: 18px; border: 1.5px dashed var(--hh-control-border); border-radius: 50%; background: var(--hh-surface-card); }
+.today-meal.planned .mark::after { border-style: solid; }
+.today-meal.past.planned .mark::after { border-color: var(--hh-control-checked-bg); background: var(--hh-control-checked-bg) center / 12px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+.today-meal.now .mark::after { width: 20px; height: 20px; border: 6px solid var(--hh-control-checked-bg); }
+@media (min-width: 600px) {
+  .clock p { min-height: 30px; margin-top: 8px; font-size: 22px; line-height: 30px; }
+  .shopping > .heading .summary, .store > h2 { font-size: 16px; line-height: 22px; }
+  .plan-day h2 { font-size: 16px; }
+  .home, .gate { background: var(--hh-bg-canvas); }
+  .card, .home .today-card { background: var(--hh-surface-card); }
+  .rail, .rail:not(:has(+ .home)) { background: color-mix(in srgb, var(--hh-surface-card) 86%, transparent); border: 1px solid var(--hh-border-subtle); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+  .list-screen .store { padding: 0; background: none; }
+  .store-items { padding: 4px 20px; border-radius: 28px; }
+  .today-meal { grid-template-columns: 28px 104px minmax(0, 1fr); }
+  .today-meal small { font-size: 15px; line-height: 20px; }
+  .today-meal strong { font: 600 28px/36px var(--display); }
+  .today-meal .mark::after { width: 22px; height: 22px; }
+  .today-meal.past.planned .mark::after { background-size: 14px; }
+  .today-meal.now .mark::after { width: 26px; height: 26px; border-width: 7px; }
+}
+@media (max-width: 599px) {
+  .gate { background: var(--hh-bg-canvas); }
+  .shopping > .heading .summary { font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
 }

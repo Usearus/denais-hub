@@ -49,10 +49,14 @@ export function Shopping({ items, stores, kind, onCheck, onQuantity, onClear, on
         if (!rows.length) return null;
         return (
           <div key={store.id} className="store">
-            <h2 style={{ background: `var(--hh-tint-${store.color}-fill)`, color: `var(--hh-tint-${store.color}-text)` }}>
-              <span>{store.name}</span>
+            <h2>
+              <span>
+                <i className="dot" style={{ background: `var(--hh-tint-${store.color}-accent)` }} />
+                {store.name}
+              </span>
               <span>{rows.filter((i) => !i.checked).length} left</span>
             </h2>
+            <div className="store-items">
             {rows.map((item) => (
               <ItemRow
                 key={item.id}
@@ -68,6 +72,7 @@ export function Shopping({ items, stores, kind, onCheck, onQuantity, onClear, on
                 <Quantity item={item} kind={kind} onClose={() => setOpen("")} onSave={(quantity) => onQuantity(item, quantity)} />
               </ItemRow>
             ))}
+            </div>
           </div>
         );
       })}
