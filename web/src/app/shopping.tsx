@@ -1,25 +1,22 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import type { Item, Profile, Store } from "@/lib/types";
+import type { Item, Store } from "@/lib/types";
 import { Sheet, Stepper } from "./dialogs";
-import { Avatar } from "./sign-in";
 
 type ShoppingProps = {
   items: Item[];
   stores: Store[];
-  profile: Profile | null;
   kind: "tablet" | "phone";
   onCheck: (item: Item) => void;
   onQuantity: (item: Item, quantity: number) => void;
   onClear: () => void;
   onAdd: () => void;
   onFromPlan: () => void;
-  onAccount: () => void;
 };
 
 /** A card on the tablet's home screen, and a screen of its own. */
-export function Shopping({ items, stores, profile, kind, onCheck, onQuantity, onClear, onAdd, onFromPlan, onAccount }: ShoppingProps) {
+export function Shopping({ items, stores, kind, onCheck, onQuantity, onClear, onAdd, onFromPlan }: ShoppingProps) {
   const [open, setOpen] = useState("");
   const left = items.filter((i) => !i.checked).length;
   const checked = items.length - left;
@@ -28,7 +25,7 @@ export function Shopping({ items, stores, profile, kind, onCheck, onQuantity, on
     <section className="card shopping">
       <div className="heading">
         <div>
-          <h1>Shopping</h1>
+          <h1>Shop</h1>
           <p className="summary">
             {left} left, {checked} checked
           </p>
@@ -38,19 +35,7 @@ export function Shopping({ items, stores, profile, kind, onCheck, onQuantity, on
             Clear checked
           </button>
         )}
-        {profile && (
-          <button className="account" aria-label={profile.name} onClick={onAccount}>
-            <Avatar profile={profile} />
-          </button>
-        )}
-      </div>
-      <div className="list-actions">
-        <button className="button primary" onClick={onAdd}>
-          Add item
-        </button>
-        <button className="button" onClick={onFromPlan}>
-          Add from meal plan
-        </button>
+        <AddMenu onAdd={onAdd} onFromPlan={onFromPlan} />
       </div>
       {stores.map((store) => {
         const rows = items.filter((i) => i.storeId === store.id);
@@ -79,6 +64,52 @@ export function Shopping({ items, stores, profile, kind, onCheck, onQuantity, on
         );
       })}
     </section>
+  );
+}
+
+/** One button with both ways to add. */
+function AddMenu({ onAdd, onFromPlan }: { onAdd: () => void; onFromPlan: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: Event) => {
+      if (ref.current?.contains(event.target as Node)) return;
+      event.preventDefault();
+      event.stopPropagation(); // this tap only closes the menu
+      setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    document.addEventListener("click", away, true);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("click", away, true);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
+  const pick = (choice: () => void) => () => {
+    setOpen(false);
+    choice();
+  };
+
+  return (
+    <div ref={ref} className="add-menu">
+      <button className="button primary" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        Add
+      </button>
+      {open && (
+        <div className="menu" role="menu">
+          <button role="menuitem" onClick={pick(onAdd)}>
+            Add item
+          </button>
+          <button role="menuitem" onClick={pick(onFromPlan)}>
+            Add from meal plan
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

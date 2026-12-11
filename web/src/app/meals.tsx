@@ -5,7 +5,7 @@ import { longDay } from "@/lib/days";
 import { photoSrc } from "@/lib/photos";
 import { type Meal, type Recipe, type Slot, SLOTS } from "@/lib/types";
 import { Sheet } from "./dialogs";
-import { Photo, useRecipes } from "./recipes";
+import { Highlight, Photo, useRecipes } from "./recipes";
 
 export const SLOT_NAMES = Object.keys(SLOTS) as Slot[];
 
@@ -270,7 +270,9 @@ function AddMeal({ place, save, onClose }: FormProps) {
                   onClick={() => setRecipe(r)}
                 >
                   <Photo name={r.name} src={photoSrc(r.photoPath, r.photoUrl)} />
-                  <strong>{r.name}</strong>
+                  <strong>
+                    <Highlight text={r.name} query={query} />
+                  </strong>
                 </button>
               ))}
               {found?.length === 0 && <p className="none">No recipes found</p>}

@@ -122,7 +122,7 @@ function Library({ recipes, search, category, scroll, onSearch, onCategory }: Li
     <>
       <header className="apps-header">
         <div className="title">
-          <h1>Recipes</h1>
+          <h1>Cook</h1>
           <p className="summary">{found && `${found.length} ${found.length === 1 ? "recipe" : "recipes"}`}</p>
         </div>
         <button className="button primary" onClick={() => (window.location.hash = "recipes/new")}>
@@ -137,7 +137,7 @@ function Library({ recipes, search, category, scroll, onSearch, onCategory }: Li
         value={search}
         onChange={(event) => onSearch(event.target.value)}
       />
-      <div className="chips on-canvas">
+      <div className="chips on-canvas one-line">
         {Object.entries({ "": "All", ...CATEGORIES }).map(([key, name]) => (
           <button key={key} className="chip" aria-pressed={key === category} onClick={() => onCategory(key)}>
             {name}
@@ -148,12 +148,27 @@ function Library({ recipes, search, category, scroll, onSearch, onCategory }: Li
         {found?.map((recipe) => (
           <button key={recipe.id} className="tile" onClick={() => (window.location.hash = `recipes/${recipe.id}`)}>
             <Photo name={recipe.name} src={photoSrc(recipe.photoPath, recipe.photoUrl)} />
-            <strong>{recipe.name}</strong>
+            <strong>
+              <Highlight text={recipe.name} query={query} />
+            </strong>
             <span>{recipe.servings ? `Serves ${recipe.servings}` : CATEGORIES[recipe.category]}</span>
           </button>
         ))}
       </div>
       {found?.length === 0 && <p className="none">No recipes found</p>}
+    </>
+  );
+}
+
+/** Marks where the search text appears. */
+export function Highlight({ text, query }: { text: string; query: string }) {
+  const at = query ? text.toLowerCase().indexOf(query) : -1;
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark>{text.slice(at, at + query.length)}</mark>
+      {text.slice(at + query.length)}
     </>
   );
 }
@@ -211,21 +226,23 @@ function Detail({ recipe, stores }: { recipe: Recipe; stores: Store[] }) {
 
   return (
     <>
-      <header className="apps-header recipe-header">
+      <header className="apps-header form-header recipe-header">
         <Back />
-        <button className="button" onClick={edit}>
-          Edit
-        </button>
-      </header>
-      <div className="recipe-top">
-        <Photo name={recipe.name} src={photoSrc(recipe.photoPath, recipe.photoUrl)} />
-        <div>
+        <div className="title">
           <h1>{recipe.name}</h1>
           <p className="summary">
             {CATEGORIES[recipe.category]}
             {recipe.servings && `, serves ${recipe.servings}`}
           </p>
         </div>
+        <button className="arrow" aria-label="Edit" onClick={edit}>
+          <svg className="icon" viewBox="0 0 24 24" aria-hidden>
+            <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />
+          </svg>
+        </button>
+      </header>
+      <div className="recipe-top">
+        <Photo name={recipe.name} src={photoSrc(recipe.photoPath, recipe.photoUrl)} />
       </div>
       <div className="recipe-columns">
         <section className="card">

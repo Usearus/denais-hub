@@ -14,7 +14,7 @@ import { Back, Menu } from "./rail";
 import { Recipes } from "./recipes";
 import { Settings } from "./settings";
 import { Shopping } from "./shopping";
-import { Pair, SignIn } from "./sign-in";
+import { Avatar, Pair, SignIn } from "./sign-in";
 
 export type Change = (action: string, body: unknown, optimistic: (state: FullState) => FullState) => Promise<boolean>;
 
@@ -277,14 +277,12 @@ function Screen({ screen, onScreen, state, offline, change, refresh, onSaved }: 
         <Shopping
           items={items}
           stores={stores}
-          profile={profile}
           kind={kind}
           onCheck={toggle}
           onQuantity={setQuantity}
           onClear={clearChecked}
           onAdd={() => setDialog("item")}
           onFromPlan={() => (window.location.hash = "shopping/create")}
-          onAccount={() => setDialog("account")}
         />
         {popups}
       </main>
@@ -298,9 +296,16 @@ function Screen({ screen, onScreen, state, offline, change, refresh, onSaved }: 
           <time>{now?.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/, "")}</time>
           <p>{now?.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
         </div>
-        <button className="arrow" aria-label="Settings" onClick={() => (window.location.hash = "settings")}>
-          <Icon path={SLIDERS} />
-        </button>
+        <div className="clock-actions">
+          {profile && (
+            <button className="account" aria-label={profile.name} onClick={() => setDialog("account")}>
+              <Avatar profile={profile} />
+            </button>
+          )}
+          <button className="arrow" aria-label="Settings" onClick={() => (window.location.hash = "settings")}>
+            <Icon path={SLIDERS} />
+          </button>
+        </div>
       </header>
 
       {notice}

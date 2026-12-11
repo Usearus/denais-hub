@@ -138,7 +138,7 @@ export function Plan({ today, version, kind, view, notice, saveMeal, onView }: P
       {notice}
       <header className="apps-header">
         <div className="title">
-          <h1>Meal plan</h1>
+          <h1>Plan</h1>
           <p className="summary">{month ? formatDay(day, { month: "long", year: "numeric" }) : `${short(week[0])} to ${short(week[6])}`}</p>
         </div>
         <button className="arrow" aria-label={`Previous ${unit}`} onClick={() => step(-1)}>
