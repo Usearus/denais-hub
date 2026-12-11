@@ -40,6 +40,8 @@ export function moveMeal(save: SaveMeal, from: Place, to: Place) {
 
 export const PLUS = "M12 5v14M5 12h14";
 const CUTLERY = "M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-2.5 1.5-3.5 4.5-3.5 8 0 1.5 1 2.5 3.5 2.5";
+const EAT_OUT = "Eat out";
+// Older plans also have these.
 const NO_RECIPE: Record<string, string> = {
   "Eating out": CUTLERY,
   Leftovers: "M3 9h18M5 9l1.5 10a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1L19 9M8 9V6h8v3",
@@ -204,7 +206,9 @@ function MoveMeal({ place, save, onClose }: FormProps) {
 
 function AddMeal({ place, save, onClose }: FormProps) {
   const { recipes } = useRecipes();
-  const [choice, setChoice] = useState<Recipe | string>("");
+  const [eatOut, setEatOut] = useState(false);
+  const [recipe, setRecipe] = useState<Recipe | null>(null);
+  const [note, setNote] = useState("");
   const [search, setSearch] = useState("");
 
   // Breakfasts first for breakfast, and mains first otherwise.
@@ -213,13 +217,13 @@ function AddMeal({ place, save, onClose }: FormProps) {
   const found = recipes
     ?.filter((r) => r.name.toLowerCase().includes(query))
     .sort((a, b) => Number(b.category === likely) - Number(a.category === likely));
-  const title = typeof choice === "string" ? choice : "";
-  const ready = typeof choice !== "string" || !!choice.trim();
+  const ready = eatOut || !!recipe;
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!ready) return;
-    addMeal(save, place, typeof choice === "string" ? choice.trim() : choice);
+    // Eating out is named by its note, like "Chipotle".
+    addMeal(save, place, eatOut ? note.trim() || EAT_OUT : recipe!);
     onClose();
   }
 
@@ -227,48 +231,52 @@ function AddMeal({ place, save, onClose }: FormProps) {
     <Sheet key="add" title={`Add ${place.slot}`} form typing={false} onClose={onClose}>
       <p className="when">{longDay(place.date)}</p>
       <form className="add-meal" onSubmit={submit}>
-        <h3>No recipe needed</h3>
-        <div className="no-recipes">
-          {Object.entries(NO_RECIPE).map(([name, icon]) => (
-            <button key={name} type="button" aria-pressed={choice === name} onClick={() => setChoice(name)}>
-              <Icon path={icon} />
-              {name}
+        <div className="switch">
+          {[false, true].map((value) => (
+            <button key={String(value)} type="button" aria-pressed={eatOut === value} onClick={() => setEatOut(value)}>
+              {value ? EAT_OUT : "Meal"}
             </button>
           ))}
         </div>
-        <input
-          className="input"
-          aria-label="Type a meal"
-          placeholder="Type a meal"
-          autoComplete="off"
-          maxLength={100}
-          value={Object.hasOwn(NO_RECIPE, title) ? "" : title}
-          onChange={(e) => setChoice(e.target.value)}
-        />
-        <h3>Or pick a recipe</h3>
-        <input
-          type="search"
-          className="input search"
-          aria-label="Search recipes"
-          placeholder="Search recipes"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
-        />
-        <div className="pick-recipe">
-          {found?.map((recipe) => (
-            <button
-              key={recipe.id}
-              type="button"
-              aria-pressed={typeof choice !== "string" && choice.id === recipe.id}
-              onClick={() => setChoice(recipe)}
-            >
-              <Photo name={recipe.name} src={photoSrc(recipe.photoPath, recipe.photoUrl)} />
-              <strong>{recipe.name}</strong>
-            </button>
-          ))}
-          {found?.length === 0 && <p className="none">No recipes found</p>}
-        </div>
+        {eatOut ? (
+          <>
+            <label htmlFor="eat-out-note">Note</label>
+            <input
+              id="eat-out-note"
+              className="input"
+              autoComplete="off"
+              maxLength={100}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </>
+        ) : (
+          <>
+            <input
+              type="search"
+              className="input search"
+              aria-label="Search recipes"
+              placeholder="Search recipes"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+            />
+            <div className="pick-recipe">
+              {found?.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  aria-pressed={recipe?.id === r.id}
+                  onClick={() => setRecipe(r)}
+                >
+                  <Photo name={r.name} src={photoSrc(r.photoPath, r.photoUrl)} />
+                  <strong>{r.name}</strong>
+                </button>
+              ))}
+              {found?.length === 0 && <p className="none">No recipes found</p>}
+            </div>
+          </>
+        )}
         <div className="actions">
           <button type="button" className="button" onClick={onClose}>
             Cancel
