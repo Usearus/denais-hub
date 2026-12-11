@@ -237,7 +237,7 @@ export function IngredientForm({ ingredient, stores, save, startName = "", onAdd
     const { recipes } = ingredient;
     const used = recipes === 1 ? "the recipe that uses it" : `the ${recipes} recipes that use it`;
     return (
-      <Sheet key="delete" title={`Delete ${ingredient.name}?`} form typing={false} onClose={onClose}>
+      <Sheet key="delete" title={`Delete ${ingredient.name}?`} form typing={false} warning onClose={onClose}>
         <p>
           {recipes > 0 && `It will also be removed from ${used}. `}
           You can’t undo this.

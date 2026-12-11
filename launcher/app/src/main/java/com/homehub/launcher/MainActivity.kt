@@ -18,6 +18,7 @@ import android.provider.Settings
 import android.text.InputType
 import android.util.Log
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -336,6 +337,19 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun version(): Int = BuildConfig.VERSION_CODE
+
+        /** A tick, confirm or reject buzz. Follows the tablet's own touch feedback setting. */
+        @JavascriptInterface
+        fun haptic(kind: String) = runOnUiThread {
+            val modern = Build.VERSION.SDK_INT >= 30
+            web.performHapticFeedback(
+                when (kind) {
+                    "confirm" -> if (modern) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
+                    "reject" -> if (modern) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
+                    else -> HapticFeedbackConstants.CLOCK_TICK
+                },
+            )
+        }
 
         @JavascriptInterface
         fun update() = runOnUiThread { updater.start(address) }

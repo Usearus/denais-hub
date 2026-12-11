@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { haptic } from "@/lib/haptics";
 import type { Profile } from "@/lib/types";
 
 /** First time on a new device. The tablet's QR code fills the code in by itself. */
@@ -85,7 +86,10 @@ export function SignIn({ profiles, onDone }: { profiles: Profile[]; onDone: () =
     if (next.length < 4) return;
     try {
       const { result } = await api<{ result: string }>("sign-in", { profileId, pin: next });
-      if (result in messages) setError(messages[result]);
+      if (result in messages) {
+        haptic("reject");
+        setError(messages[result]);
+      }
       else await onDone();
     } catch {
       setError("Can’t reach Home Hub");

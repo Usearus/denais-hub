@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { formatQuantity, parseQuantity } from "@/lib/amounts";
 import { api } from "@/lib/api";
+import { haptic } from "@/lib/haptics";
 import { photoSrc, uploadPhoto } from "@/lib/photos";
 import { CATEGORIES, type Ingredient, type Recipe, type RecipeLine, type Step, type Store } from "@/lib/types";
 import { Sheet } from "./dialogs";
@@ -146,10 +147,12 @@ export function RecipeForm({ recipe, stores, kind, onSaved }: RecipeFormProps) {
         ...(photo && { photo: { path: uploaded.current?.path, url: photo.url } }),
       });
       sessionStorage.removeItem(draftId);
+      haptic("confirm");
       onSaved(saved.recipes);
       if (recipe) window.history.back();
       else window.location.replace(`#recipes/${saved.id}`);
     } catch (problem) {
+      haptic("reject");
       setError(saveError(problem, name));
       setBusy(false);
     }
@@ -294,7 +297,7 @@ export function RecipeForm({ recipe, stores, kind, onSaved }: RecipeFormProps) {
         />
       )}
       {dialog === "discard" && (
-        <Sheet title="Discard changes?" form typing={false} onClose={() => setDialog(null)}>
+        <Sheet title="Discard changes?" form typing={false} warning onClose={() => setDialog(null)}>
           <div className="actions">
             <button className="button" onClick={() => setDialog(null)}>
               Keep editing
@@ -341,13 +344,14 @@ function DeleteRecipe({ recipe, onDeleted, onClose }: DeleteRecipeProps) {
     try {
       onDeleted(await api<Recipe[]>("delete-recipe", { id: recipe.id }));
     } catch {
+      haptic("reject");
       setError("That didn’t work. Try again.");
       setBusy(false);
     }
   }
 
   return (
-    <Sheet title={`Delete ${recipe.name}?`} form typing={false} onClose={onClose}>
+    <Sheet title={`Delete ${recipe.name}?`} form typing={false} warning onClose={onClose}>
       <p>You can’t undo this.</p>
       <p className="error" role="alert">
         {error}

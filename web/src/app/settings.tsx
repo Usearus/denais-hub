@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { canVibrate, haptic, setVibration, vibrationOn } from "@/lib/haptics";
 import type { HubState, Store } from "@/lib/types";
 import { getLauncher } from "@/lib/launcher";
 import { LATEST_LAUNCHER } from "@/lib/launcher-version";
@@ -54,6 +55,7 @@ export function Settings({ page, kind, stores, offline, change, onSaved }: Setti
         <PageRow page="stores" name="Stores" count={stores.length} />
         <PageRow page="ingredients" name="Ingredients" count={ingredients?.length} />
       </section>
+      <Vibration />
       {/* Only the tablet may let a new phone in. */}
       {kind === "tablet" && (
         <section className="card">
@@ -68,6 +70,31 @@ export function Settings({ page, kind, stores, offline, change, onSaved }: Setti
       )}
       {addingPhone && <AddPhone onClose={() => setAddingPhone(false)} />}
     </main>
+  );
+}
+
+/** Per device. Hidden where the device can't vibrate, like an iPhone. */
+function Vibration() {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => setOn(canVibrate() ? vibrationOn() : null), []);
+  if (on === null) return null;
+  return (
+    <section className="card">
+      <label className="setting">
+        <h2>Vibration</h2>
+        <input
+          type="checkbox"
+          role="switch"
+          className="toggle"
+          checked={on}
+          onChange={(event) => {
+            setVibration(event.target.checked);
+            setOn(event.target.checked);
+            haptic("tick");
+          }}
+        />
+      </label>
+    </section>
   );
 }
 

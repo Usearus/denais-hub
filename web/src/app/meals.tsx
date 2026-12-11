@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 import { longDay } from "@/lib/days";
+import { haptic } from "@/lib/haptics";
 import { photoSrc } from "@/lib/photos";
 import { type Meal, type Recipe, type Slot, SLOTS } from "@/lib/types";
 import { Sheet } from "./dialogs";
@@ -224,6 +225,7 @@ function AddMeal({ place, save, onClose }: FormProps) {
     if (!ready) return;
     // Eating out is named by its note, like "Chipotle".
     addMeal(save, place, eatOut ? note.trim() || EAT_OUT : recipe!);
+    haptic("confirm");
     onClose();
   }
 
@@ -233,7 +235,10 @@ function AddMeal({ place, save, onClose }: FormProps) {
       <form className="add-meal" onSubmit={submit}>
         <div className="switch">
           {[false, true].map((value) => (
-            <button key={String(value)} type="button" aria-pressed={eatOut === value} onClick={() => setEatOut(value)}>
+            <button key={String(value)} type="button" aria-pressed={eatOut === value} onClick={() => {
+                if (eatOut !== value) haptic("tick");
+                setEatOut(value);
+              }}>
               {value ? EAT_OUT : "Meal"}
             </button>
           ))}

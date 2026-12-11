@@ -3,6 +3,7 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { renderSVG } from "uqr";
 import { api } from "@/lib/api";
+import { haptic } from "@/lib/haptics";
 import { useExitGhost } from "./motion";
 import type { HubState, Ingredient, Profile, Store } from "@/lib/types";
 
@@ -12,13 +13,18 @@ type SheetProps = {
   form?: boolean;
   /** Start in the first field, which opens the keyboard. */
   typing?: boolean;
+  /** A destructive question, like "Delete …?", which buzzes as it opens. */
+  warning?: boolean;
   onClose: () => void;
   children: ReactNode;
 };
 
-export function Sheet({ title, form = false, typing = true, onClose, children }: SheetProps) {
+export function Sheet({ title, form = false, typing = true, warning = false, onClose, children }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useExitGhost(ref);
+  useEffect(() => {
+    if (warning) haptic("reject");
+  }, [warning]);
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
@@ -52,11 +58,17 @@ export function Sheet({ title, form = false, typing = true, onClose, children }:
 export function Stepper({ value, onChange }: { value: number; onChange: (value: number) => void }) {
   return (
     <div className="stepper">
-      <button type="button" aria-label="Fewer" disabled={value <= 1} onClick={() => onChange(value - 1)}>
+      <button type="button" aria-label="Fewer" disabled={value <= 1} onClick={() => {
+          haptic("tick");
+          onChange(value - 1);
+        }}>
         −
       </button>
       <output>{value}</output>
-      <button type="button" aria-label="More" disabled={value >= 99} onClick={() => onChange(value + 1)}>
+      <button type="button" aria-label="More" disabled={value >= 99} onClick={() => {
+          haptic("tick");
+          onChange(value + 1);
+        }}>
         +
       </button>
     </div>
@@ -91,6 +103,7 @@ export function AddItem({ stores, onAdded, onClose }: AddItemProps) {
     setError("");
     try {
       onAdded(await api<HubState>("add-item", { name, quantity, storeId }));
+      haptic("confirm");
       onClose();
     } catch {
       setError("That didn’t save. Try again.");

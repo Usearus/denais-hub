@@ -9,6 +9,8 @@ type Bridge = {
   update?(): void;
   // From version 5 on, which can also open the photo picker.
   keepAwake?(on: boolean): void;
+  // From version 6 on.
+  haptic?(kind: string): void;
 };
 
 // Present only inside the tablet launcher (see home-hub/launcher).

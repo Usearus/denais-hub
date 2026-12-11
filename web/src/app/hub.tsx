@@ -2,6 +2,7 @@
 
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { changeScreen, useExitGhost } from "./motion";
+import { haptic } from "@/lib/haptics";
 import { api, serverBuild } from "@/lib/api";
 import { dayOf } from "@/lib/days";
 import { appIconUrl, getLauncher, listApps, type LauncherApp } from "@/lib/launcher";
@@ -177,14 +178,17 @@ function Screen({ screen, onScreen, state, offline, change, refresh, onSaved }: 
   const save: Change = async (action, body, optimistic) => {
     const saved = await change(action, body, optimistic);
     setFailed(!saved);
+    if (!saved) haptic("reject");
     return saved;
   };
 
-  const toggle = (item: Item) =>
-    save("check-item", { id: item.id, checked: !item.checked }, (s) => ({
+  const toggle = (item: Item) => {
+    haptic("tick");
+    return save("check-item", { id: item.id, checked: !item.checked }, (s) => ({
       ...s,
       items: s.items.map((i) => (i.id === item.id ? { ...i, checked: !item.checked } : i)),
     }));
+  };
 
   const setQuantity = (item: Item, quantity: number) =>
     save("item-quantity", { id: item.id, quantity }, (s) => ({
@@ -195,6 +199,7 @@ function Screen({ screen, onScreen, state, offline, change, refresh, onSaved }: 
   async function addFromPlan(list: FromPlan) {
     const saved = await save("add-from-plan", list, (s) => s);
     if (!saved) return false;
+    haptic("confirm");
     setAdded(list.items.length);
     goTo("shopping");
     return true;
@@ -213,6 +218,7 @@ function Screen({ screen, onScreen, state, offline, change, refresh, onSaved }: 
   async function undo() {
     const back = cleared;
     setCleared([]);
+    haptic("confirm");
     const ids = back.map((i) => i.id);
     await save("clear-items", { ids, cleared: false }, (s) => ({ ...s, items: [...s.items, ...back] }));
   }
