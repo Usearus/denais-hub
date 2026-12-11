@@ -195,7 +195,13 @@ const actions: Record<string, (body: Body, p_token: string) => Promise<unknown>>
     return { code };
   },
   "add-item": async (body, p_token) =>
-    rpc("add_item", { p_token, p_name: text(body.name, 80), p_store_id: uuid(body.storeId), p_quantity: count(body.quantity, 99) }),
+    rpc("add_item", {
+      p_token,
+      p_name: text(body.name, 80),
+      p_store_id: uuid(body.storeId),
+      p_quantity: count(body.quantity, 99),
+      p_request_id: optional(body.requestId, uuid) ?? null,
+    }),
   "add-from-plan": async (body, p_token) =>
     rpc("add_from_plan", {
       p_token,

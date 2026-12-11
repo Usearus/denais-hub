@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useState } from "react";
+import { Placeholder } from "./states";
 import { api } from "@/lib/api";
 import { addDays, formatDay, longDay, monthStart, weekStart } from "@/lib/days";
 import { photoSrc } from "@/lib/photos";
@@ -207,6 +208,7 @@ export function CreateList({ review, today, version, kind, stores, notice, onAdd
         />
         <section className="card totals">
           <h2>{dates}</h2>
+          {!ready && <Placeholder kind="line" count={2} />}
           {ready && (
             <p>
               <b>{planned}</b> {planned === 1 ? "meal" : "meals"} planned
@@ -249,7 +251,11 @@ export function CreateList({ review, today, version, kind, stores, notice, onAdd
         Add {items.length} {items.length === 1 ? "item" : "items"}
       </button>
     </header>,
-    ready && (
+    !ready ? (
+      <div className="card" key="loading">
+        <Placeholder kind="row" count={6} />
+      </div>
+    ) : (
       <>
         <div className="review">
           {columns.map((column, n) => (

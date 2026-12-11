@@ -7,6 +7,7 @@ import { photoSrc } from "@/lib/photos";
 import { type Meal, type Recipe, type Slot, SLOTS } from "@/lib/types";
 import { Sheet } from "./dialogs";
 import { Highlight, Photo, useRecipes } from "./recipes";
+import { Empty, Placeholder } from "./states";
 
 export const SLOT_NAMES = Object.keys(SLOTS) as Slot[];
 
@@ -267,6 +268,7 @@ function AddMeal({ place, save, onClose }: FormProps) {
               onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
             />
             <div className="pick-recipe">
+              {!found && <Placeholder kind="tile" count={4} />}
               {found?.map((r) => (
                 <button
                   key={r.id}
@@ -280,7 +282,7 @@ function AddMeal({ place, save, onClose }: FormProps) {
                   </strong>
                 </button>
               ))}
-              {found?.length === 0 && <p className="none">No recipes found</p>}
+              {found?.length === 0 && <Empty text="No recipes match" />}
             </div>
           </>
         )}

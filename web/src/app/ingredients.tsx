@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { Empty, Placeholder } from "./states";
 import { api } from "@/lib/api";
 import type { Ingredient, Store } from "@/lib/types";
 import { Sheet } from "./dialogs";
@@ -125,7 +126,8 @@ export function Ingredients({ stores, ingredients, save }: IngredientsProps) {
             <span>{ingredient.unit ?? "each"}</span>
           </div>
         ))}
-        {found?.length === 0 && <p className="none">No ingredients found</p>}
+        {!found && <Placeholder kind="row" count={8} />}
+        {found?.length === 0 && <Empty text={query ? "No ingredients match" : "No ingredients yet"} />}
       </section>
       {editing && (
         <IngredientForm ingredient={editing === "new" ? null : editing} stores={stores} save={save} onClose={() => setEditing(null)} />

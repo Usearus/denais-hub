@@ -2,8 +2,10 @@
 
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { changeScreen, useExitGhost } from "./motion";
+import { Banner } from "./states";
+import { enqueue, QUEUEABLE, readQueue, writeQueue } from "@/lib/queue";
 import { haptic } from "@/lib/haptics";
-import { api, serverBuild } from "@/lib/api";
+import { ApiError, api, serverBuild } from "@/lib/api";
 import { dayOf } from "@/lib/days";
 import { appIconUrl, getLauncher, listApps, type LauncherApp } from "@/lib/launcher";
 import { goTo, readCreate, readRecipe, readTab } from "@/lib/nav";
@@ -23,23 +25,59 @@ export type Change = (action: string, body: unknown, optimistic: (state: FullSta
 export function Hub({ build, initialState }: { build: string; initialState: HubState }) {
   const [state, setState] = useState(initialState);
   const [offline, setOffline] = useState(false);
+  // List changes saved on this device while offline, not sent yet.
+  const [waiting, setWaiting] = useState(0);
   // Bumped on every change so a refresh that started earlier can't undo it.
   const edits = useRef(0);
+  const sending = useRef(false);
 
   const refresh = useCallback(async () => {
     const started = edits.current;
     try {
       const next = await api<HubState>("state");
-      if (started === edits.current) setState(next);
+      // Changes still waiting would vanish if the server's list replaced this one.
+      if (started === edits.current && !readQueue().length) setState(next);
       setOffline(false);
     } catch {
       setOffline(true);
     }
   }, []);
 
+  /** Sends waiting list changes in order. Stops at the first that can't get through. */
+  const send = useCallback(async () => {
+    if (sending.current) return;
+    sending.current = true;
+    try {
+      let queue = readQueue();
+      while (queue.length) {
+        try {
+          await api<HubState>(queue[0].action, queue[0].body);
+        } catch (error) {
+          if (!(error instanceof ApiError)) break; // still offline
+          // The server refused this one (say, the item is gone), so drop it.
+        }
+        queue = queue.slice(1);
+        writeQueue(queue);
+        setWaiting(queue.length);
+      }
+      if (!queue.length) edits.current++;
+    } finally {
+      sending.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    const back = () => send().then(refresh);
+    setWaiting(readQueue().length);
+    if (readQueue().length) back(); // left from before the app was closed
+    window.addEventListener("online", back);
+    return () => window.removeEventListener("online", back);
+  }, [send, refresh]);
+
   useEffect(() => {
     const ifVisible = async () => {
       if (document.hidden) return;
+      await send();
       await refresh();
       // The tablet never closes the app, so pick up a new version when nothing is open.
       const busy = !/^(#plan|#shopping)?$/.test(window.location.hash) || document.querySelector("dialog[open], .popover, .toast, .gate");
@@ -52,12 +90,22 @@ export function Hub({ build, initialState }: { build: string; initialState: HubS
       clearInterval(poll);
       document.removeEventListener("visibilitychange", ifVisible);
     };
-  }, [refresh, build]);
+  }, [refresh, send, build]);
 
   /** Shows the change right away, then whatever the server saved. */
   const change: Change = async (action, body, optimistic) => {
     const mine = ++edits.current;
     setState((s) => (s.access === "full" ? optimistic(s) : s));
+    const wait = () => {
+      enqueue({ action, body });
+      setWaiting(readQueue().length);
+    };
+    // Behind changes already waiting, so they arrive in order.
+    if (QUEUEABLE.has(action) && readQueue().length) {
+      wait();
+      send().then(refresh);
+      return true;
+    }
     try {
       const saved = await api<HubState>(action, body);
       if (mine === edits.current) {
@@ -66,7 +114,12 @@ export function Hub({ build, initialState }: { build: string; initialState: HubS
       }
       setOffline(false);
       return true;
-    } catch {
+    } catch (error) {
+      if (QUEUEABLE.has(action) && !(error instanceof ApiError)) {
+        wait();
+        setOffline(true);
+        return true;
+      }
       edits.current++;
       await refresh();
       return false;
@@ -79,6 +132,7 @@ export function Hub({ build, initialState }: { build: string; initialState: HubS
     <Home
       state={state}
       offline={offline}
+      waiting={waiting}
       change={change}
       refresh={refresh}
       onSaved={(saved) => {
@@ -92,6 +146,7 @@ export function Hub({ build, initialState }: { build: string; initialState: HubS
 type HomeProps = {
   state: FullState;
   offline: boolean;
+  waiting: number;
   change: Change;
   refresh: () => Promise<void>;
   onSaved: (state: HubState) => void;
@@ -128,7 +183,7 @@ function Home(props: HomeProps) {
 
 type ScreenProps = HomeProps & { screen: string; onScreen: (hash: string) => void };
 
-function Screen({ screen, onScreen, state, offline, change, refresh, onSaved }: ScreenProps) {
+function Screen({ screen, onScreen, state, offline, waiting, change, refresh, onSaved }: ScreenProps) {
   const { items, stores, kind, profile, meals } = state;
   const [now, setNow] = useState<Date | null>(null);
   const [apps, setApps] = useState<LauncherApp[] | null>(null);
@@ -175,12 +230,23 @@ function Screen({ screen, onScreen, state, offline, change, refresh, onSaved }: 
     return () => clearTimeout(timer);
   }, [added]);
 
+  const lastFailed = useRef<(() => void) | null>(null);
   const save: Change = async (action, body, optimistic) => {
     const saved = await change(action, body, optimistic);
     setFailed(!saved);
+    lastFailed.current = saved ? null : () => void save(action, body, optimistic);
     if (!saved) haptic("reject");
     return saved;
   };
+
+  const addItem = (name: string, quantity: number, storeId: string) =>
+    save("add-item", { name, quantity, storeId, requestId: crypto.randomUUID() }, (s) => {
+      const same = s.items.find((i) => !i.checked && i.storeId === storeId && i.name.toLowerCase() === name.trim().toLowerCase());
+      const items = same
+        ? s.items.map((i) => (i === same ? { ...i, quantity: i.quantity + quantity } : i))
+        : [...s.items, { id: `new-${Date.now()}`, name: name.trim(), storeId, quantity, checked: false }];
+      return { ...s, items };
+    });
 
   const toggle = (item: Item) => {
     haptic("tick");
@@ -227,11 +293,7 @@ function Screen({ screen, onScreen, state, offline, change, refresh, onSaved }: 
     save(action, body, (s) => ({ ...s, meals: optimistic(s.meals) }));
 
   const today = now && dayOf(now);
-  const notice = (offline || failed) && (
-    <p className="offline" role="status">
-      {offline ? "Can’t reach Home Hub" : "That didn’t save. Try again."}
-    </p>
-  );
+  const notice = <Banner offline={offline} waiting={waiting} failed={failed} onRetry={() => lastFailed.current?.()} />;
 
   const create = readCreate(screen);
   if (create && today) {
@@ -283,7 +345,7 @@ function Screen({ screen, onScreen, state, offline, change, refresh, onSaved }: 
           </button>
         </Toast>
       )}
-      {dialog === "item" && <AddItem stores={stores} onAdded={onSaved} onClose={close} />}
+      {dialog === "item" && <AddItem stores={stores} onAdd={addItem} onClose={close} />}
       {dialog === "account" && profile && <Account profile={profile} onDone={refresh} onClose={close} />}
       {added > 0 && (
         <Toast kind="success">

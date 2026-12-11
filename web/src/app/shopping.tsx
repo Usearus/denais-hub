@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Empty } from "./states";
 import type { Item, Store } from "@/lib/types";
 import { Sheet, Stepper } from "./dialogs";
 
@@ -42,6 +43,7 @@ export function Shopping({ items, stores, kind, onCheck, onQuantity, onClear, on
         )}
         <AddMenu onAdd={onAdd} onFromPlan={onFromPlan} />
       </div>
+      {items.length === 0 && <Empty text="Nothing on the list" action="Add item" onClick={onAdd} />}
       {stores.map((store) => {
         const rows = items.filter((i) => i.storeId === store.id);
         if (!rows.length) return null;

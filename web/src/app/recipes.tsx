@@ -7,6 +7,7 @@ import { getLauncher } from "@/lib/launcher";
 import { photoSrc } from "@/lib/photos";
 import { CATEGORIES, type Recipe, type Store, STORE_COLORS } from "@/lib/types";
 import { Back } from "./rail";
+import { Empty, Placeholder } from "./states";
 import { RecipeForm } from "./recipe-form";
 
 // Kept between visits, so the library opens right away.
@@ -145,6 +146,7 @@ function Library({ recipes, search, category, scroll, onSearch, onCategory }: Li
         ))}
       </div>
       <div className="library">
+        {!found && <Placeholder kind="tile" />}
         {found?.map((recipe) => (
           <button key={recipe.id} className="tile" onClick={() => (window.location.hash = `recipes/${recipe.id}`)}>
             <Photo name={recipe.name} src={photoSrc(recipe.photoPath, recipe.photoUrl)} />
@@ -155,7 +157,19 @@ function Library({ recipes, search, category, scroll, onSearch, onCategory }: Li
           </button>
         ))}
       </div>
-      {found?.length === 0 && <p className="none">No recipes found</p>}
+      {found?.length === 0 &&
+        (search.trim() || category ? (
+          <Empty
+            text="No recipes match"
+            action="Clear search"
+            onClick={() => {
+              onSearch("");
+              onCategory("");
+            }}
+          />
+        ) : (
+          <Empty text="No recipes yet" action="New recipe" onClick={() => (window.location.hash = "recipes/new")} />
+        ))}
     </>
   );
 }
@@ -298,13 +312,3 @@ export function SectionName({ of, at }: { of: { section?: string | null }[]; at:
   return section && section !== of[at - 1]?.section ? <h3>{section}</h3> : null;
 }
 
-function Empty({ text, action, onClick }: { text: string; action: string; onClick: () => void }) {
-  return (
-    <div className="empty">
-      <p>{text}</p>
-      <button className="button" onClick={onClick}>
-        {action}
-      </button>
-    </div>
-  );
-}

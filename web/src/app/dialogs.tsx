@@ -75,9 +75,9 @@ export function Stepper({ value, onChange }: { value: number; onChange: (value: 
   );
 }
 
-type AddItemProps = { stores: Store[]; onAdded: (state: HubState) => void; onClose: () => void };
+type AddItemProps = { stores: Store[]; onAdd: (name: string, quantity: number, storeId: string) => Promise<boolean>; onClose: () => void };
 
-export function AddItem({ stores, onAdded, onClose }: AddItemProps) {
+export function AddItem({ stores, onAdd, onClose }: AddItemProps) {
   const [name, setName] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [storeId, setStoreId] = useState(stores[0]?.id);
@@ -101,11 +101,11 @@ export function AddItem({ stores, onAdded, onClose }: AddItemProps) {
     if (!name.trim() || busy) return;
     setBusy(true);
     setError("");
-    try {
-      onAdded(await api<HubState>("add-item", { name, quantity, storeId }));
+    // Offline, it waits on this device and is sent later, so this still counts as added.
+    if (await onAdd(name, quantity, storeId!)) {
       haptic("confirm");
       onClose();
-    } catch {
+    } else {
       setError("That didn’t save. Try again.");
       setBusy(false);
     }

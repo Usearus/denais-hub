@@ -110,7 +110,7 @@ export function Plan({ today, version, kind, view, notice, saveMeal, onView }: P
 
   function cell(place: Place) {
     const key = spot(place);
-    if (!meals) return <div key={key} className="slot" />;
+    if (!meals) return <div key={key} className="slot ph" aria-hidden />;
     const dishes = mealsAt(meals, place);
     const label = `${longDay(place.date)}, ${place.slot}`;
     const shared = { "data-drop": key, onClick: () => setOpen(place) };
