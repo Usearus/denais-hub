@@ -71,7 +71,8 @@ type TodayMealsProps = { date: string; meals: Meal[]; save: SaveMeal; onRecipe: 
 export function TodayMeals({ date, meals, save, onRecipe }: TodayMealsProps) {
   const [open, setOpen] = useState<Slot | null>(null);
   return (
-    <div className="today-meals">
+    <section className="card today-card">
+      <h2>Meals</h2>
       {SLOT_NAMES.map((slot) => {
         const dishes = mealsAt(meals, { date, slot });
         const recipeId = dishes.length === 1 ? dishes[0].recipeId : null;
@@ -86,13 +87,13 @@ export function TodayMeals({ date, meals, save, onRecipe }: TodayMealsProps) {
             )}
             <span>
               <small>{SLOTS[slot]}</small>
-              <strong>{dishes.length ? names(dishes) : `Plan ${slot}`}</strong>
+              <strong style={dishes.length ? undefined : { color: tint(slot).color }}>{dishes.length ? names(dishes) : `Add ${slot}`}</strong>
             </span>
           </button>
         );
       })}
       {open && <MealDialog place={{ date, slot: open }} meals={meals} save={save} onRecipe={onRecipe} onClose={() => setOpen(null)} />}
-    </div>
+    </section>
   );
 }
 

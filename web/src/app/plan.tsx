@@ -141,9 +141,6 @@ export function Plan({ today, version, kind, view, notice, saveMeal, onView }: P
           <h1>Meal plan</h1>
           <p className="summary">{month ? formatDay(day, { month: "long", year: "numeric" }) : `${short(week[0])} to ${short(week[6])}`}</p>
         </div>
-        <button className="button create-list" onClick={() => (window.location.hash = "plan/create")}>
-          Create shopping list
-        </button>
         <button className="arrow" aria-label={`Previous ${unit}`} onClick={() => step(-1)}>
           <Icon path="M14.5 6l-6 6 6 6" />
         </button>

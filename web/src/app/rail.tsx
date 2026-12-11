@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { goTo } from "@/lib/nav";
 
 const TABS = [
@@ -23,8 +23,14 @@ type MenuProps = { kind: "tablet" | "phone"; section: string; inside: boolean };
 /** Down the side of the tablet, along the bottom of a phone. Slides away on screens further in. */
 export function Menu({ kind, section, inside }: MenuProps) {
   const at = TABS.findIndex((t) => t.section === section);
+  // The first screen comes from the address after loading, so nothing slides until then.
+  const [still, setStill] = useState(true);
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => setStill(false))));
+    return () => cancelAnimationFrame(frame);
+  }, []);
   return (
-    <nav className={`${kind === "tablet" ? "rail" : "tabs"}${inside ? " away" : ""}`} aria-label="Home Hub" style={{ "--at": at } as CSSProperties}>
+    <nav className={`${kind === "tablet" ? "rail" : "tabs"}${inside ? " away" : ""}${still ? " still" : ""}`} aria-label="Home Hub" style={{ "--at": at } as CSSProperties}>
       <i aria-hidden />
       {TABS.map((tab) => (
         <button key={tab.name} aria-current={tab.section === section ? "page" : undefined} onClick={() => goTo(tab.section)}>

@@ -5,7 +5,7 @@ import { api, serverBuild } from "@/lib/api";
 import { dayOf } from "@/lib/days";
 import { appIconUrl, getLauncher, listApps, type LauncherApp } from "@/lib/launcher";
 import { goTo, readCreate, readRecipe, readTab } from "@/lib/nav";
-import type { FullState, HubState, Item } from "@/lib/types";
+import type { FullState, HubState, Item, Store } from "@/lib/types";
 import { CreateList, type FromPlan } from "./create-list";
 import { Account, AddItem } from "./dialogs";
 import { Icon, type SaveMeal, TodayMeals } from "./meals";
@@ -306,6 +306,7 @@ function Screen({ screen, onScreen, state, offline, change, refresh, onSaved }: 
       {notice}
 
       {today && <TodayMeals date={today} meals={meals} save={saveMeal} onRecipe={(id) => (window.location.hash = `home:${id}`)} />}
+      <ListSummary items={items} stores={stores} />
 
       {apps && (
         <nav className="card dock" aria-label="Apps">
@@ -326,6 +327,36 @@ function Screen({ screen, onScreen, state, offline, change, refresh, onSaved }: 
 
       {popups}
     </main>
+  );
+}
+
+/** The whole card opens Shop. */
+function ListSummary({ items, stores }: { items: Item[]; stores: Store[] }) {
+  const left = items.filter((i) => !i.checked);
+  return (
+    <section className="card today-card list-summary">
+      <h2>
+        <button onClick={() => goTo("shopping")}>
+          Shopping
+          <Icon path="M9.5 6l6 6-6 6" />
+        </button>
+      </h2>
+      <p className="summary">{left.length ? `${left.length} ${left.length === 1 ? "item" : "items"} left` : "Nothing left to buy"}</p>
+      {left.length > 0 && (
+        <div className="chips">
+          {stores.map((store) => {
+            const count = left.filter((i) => i.storeId === store.id).length;
+            return (
+              count > 0 && (
+                <span key={store.id} className="chip" style={{ background: `var(--hh-tint-${store.color}-fill)`, color: `var(--hh-tint-${store.color}-text)` }}>
+                  {store.name} <b>{count}</b>
+                </span>
+              )
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }
 
