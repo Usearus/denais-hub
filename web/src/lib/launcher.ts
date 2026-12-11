@@ -11,6 +11,8 @@ type Bridge = {
   keepAwake?(on: boolean): void;
   // From version 6 on.
   haptic?(kind: string): void;
+  // From version 7 on: 0 to 1 dims this window, -1 hands back to the tablet's setting.
+  brightness?(level: number): void;
 };
 
 // Present only inside the tablet launcher (see home-hub/launcher).

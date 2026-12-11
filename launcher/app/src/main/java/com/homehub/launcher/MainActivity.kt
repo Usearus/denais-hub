@@ -338,6 +338,19 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun version(): Int = BuildConfig.VERSION_CODE
 
+        /**
+         * Ambient mode: 0 to 1 dims or brightens this window only, -1 hands back to the
+         * tablet's own setting. Dimmed also means kept on, so the clock stays readable.
+         */
+        @JavascriptInterface
+        fun brightness(level: Float) = runOnUiThread {
+            val ambient = level >= 0f
+            window.attributes = window.attributes.apply {
+                screenBrightness = if (ambient) level.coerceIn(0.01f, 1f) else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            }
+            this@MainActivity.keepAwake(ambient)
+        }
+
         /** A tick, confirm or reject buzz. Follows the tablet's own touch feedback setting. */
         @JavascriptInterface
         fun haptic(kind: String) = runOnUiThread {

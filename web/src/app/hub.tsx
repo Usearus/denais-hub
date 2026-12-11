@@ -3,6 +3,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { changeScreen, useExitGhost } from "./motion";
 import { Banner } from "./states";
+import { Ambient, useAmbient } from "./ambient";
 import { enqueue, QUEUEABLE, readQueue, writeQueue } from "@/lib/queue";
 import { haptic } from "@/lib/haptics";
 import { ApiError, api, serverBuild } from "@/lib/api";
@@ -173,10 +174,12 @@ function Home(props: HomeProps) {
     if (from === null) setScreen(hash); // no transition on the first screen
     else changeScreen(from, hash, () => setScreen(hash));
   }, []);
+  const [ambient, wake] = useAmbient(props.state.kind === "tablet");
   return (
     <>
       <Menu kind={props.state.kind} {...readTab(screen)} />
       <Screen {...props} screen={screen} onScreen={onScreen} />
+      {ambient && <Ambient meals={props.state.meals} onWake={wake} />}
     </>
   );
 }

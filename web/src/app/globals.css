@@ -516,6 +516,18 @@ textarea.input { padding: 14px 16px; resize: none; overflow: hidden; line-height
 @keyframes hh-pulse { to { opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { .ph { animation: hh-show 0s 300ms forwards; } }
 
+/* Ambient mode (tablet): a calm clock and today's meals. The first touch only wakes it. */
+.ambient { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--hh-bg-canvas); color: var(--hh-text-primary); cursor: pointer; animation: hh-fade-in 600ms ease-out; }
+.ambient.night { background: var(--hh-night-bg); color: var(--hh-night-text); }
+.ambient > div { text-align: center; transition: translate 2s ease-in-out; }
+.ambient time { display: block; font: 400 200px/1 var(--display); letter-spacing: -0.03em; }
+.ambient p { margin-top: 16px; font: 400 40px/48px var(--display); opacity: 0.8; }
+.ambient ul { margin: 64px 0 0; padding: 0; list-style: none; font-size: 30px; line-height: 40px; }
+.ambient li + li { margin-top: 20px; }
+.ambient small { display: block; font-size: 18px; line-height: 24px; opacity: 0.7; }
+.ambient.ghost { pointer-events: none; animation: hh-fade-out 600ms ease-in forwards; }
+@media (prefers-reduced-motion: reduce) { .ambient, .ambient.ghost { animation: none; } .ambient > div { transition: none; } }
+
 /* On/off switch */
 .toggle { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 64px; height: 36px; margin: 0; border-radius: 999px; background: var(--hh-control-border); cursor: pointer; transition: background-color var(--hh-duration-fast) ease-out; }
 .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 30px; height: 30px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgb(20 30 50 / 20%); transition: translate var(--hh-duration-base) var(--hh-ease-smooth); }
