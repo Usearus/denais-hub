@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { changeScreen, useExitGhost } from "./motion";
 import { api, serverBuild } from "@/lib/api";
 import { dayOf } from "@/lib/days";
 import { appIconUrl, getLauncher, listApps, type LauncherApp } from "@/lib/launcher";
@@ -95,13 +96,31 @@ type HomeProps = {
   onSaved: (state: HubState) => void;
 };
 
+/** A short message that slides in and fades out. */
+function Toast({ kind, children }: { kind?: "success"; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useExitGhost(ref);
+  return (
+    <div ref={ref} className={kind ? `toast ${kind}` : "toast"} role="status">
+      {children}
+    </div>
+  );
+}
+
 /** The tabs stay put while the screens change, so they can slide. */
 function Home(props: HomeProps) {
   const [screen, setScreen] = useState("");
+  const current = useRef<string | null>(null);
+  const onScreen = useCallback((hash: string) => {
+    const from = current.current;
+    current.current = hash;
+    if (from === null) setScreen(hash); // no transition on the first screen
+    else changeScreen(from, hash, () => setScreen(hash));
+  }, []);
   return (
     <>
       <Menu kind={props.state.kind} {...readTab(screen)} />
-      <Screen {...props} screen={screen} onScreen={setScreen} />
+      <Screen {...props} screen={screen} onScreen={onScreen} />
     </>
   );
 }
@@ -251,20 +270,20 @@ function Screen({ screen, onScreen, state, offline, change, refresh, onSaved }: 
   const popups = (
     <>
       {cleared.length > 0 && (
-        <div className="toast" role="status">
+        <Toast>
           {cleared.length} checked {cleared.length === 1 ? "item" : "items"} cleared
           <button className="link" onClick={undo}>
             Undo
           </button>
-        </div>
+        </Toast>
       )}
       {dialog === "item" && <AddItem stores={stores} onAdded={onSaved} onClose={close} />}
       {dialog === "account" && profile && <Account profile={profile} onDone={refresh} onClose={close} />}
       {added > 0 && (
-        <p className="toast success" role="status">
+        <Toast kind="success">
           <Icon path="M5 12.5l4.5 4.5L19 7.5" />
           {added} {added === 1 ? "item" : "items"} added to your list
-        </p>
+        </Toast>
       )}
     </>
   );

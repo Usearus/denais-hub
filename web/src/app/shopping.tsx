@@ -17,6 +17,11 @@ type ShoppingProps = {
 
 /** A card on the tablet's home screen, and a screen of its own. */
 export function Shopping({ items, stores, kind, onCheck, onQuantity, onClear, onAdd, onFromPlan }: ShoppingProps) {
+  const known = useRef<Set<string> | null>(null);
+  const fresh = (id: string) => known.current !== null && !known.current.has(id);
+  useEffect(() => {
+    known.current = new Set(items.map((i) => i.id));
+  }, [items]);
   const [open, setOpen] = useState("");
   const left = items.filter((i) => !i.checked).length;
   const checked = items.length - left;
@@ -53,6 +58,7 @@ export function Shopping({ items, stores, kind, onCheck, onQuantity, onClear, on
                 quantity={item.quantity}
                 checked={item.checked}
                 faded={item.checked}
+                fresh={fresh(item.id)}
                 open={open === item.id}
                 onCheck={() => onCheck(item)}
                 onOpen={() => setOpen(item.id)}
@@ -117,6 +123,8 @@ type ItemRowProps = {
   name: string;
   quantity: number;
   checked: boolean;
+  /** Just arrived, so it fades in. */
+  fresh?: boolean;
   faded: boolean;
   /** Why it is unchecked. */
   note?: string;
@@ -128,9 +136,9 @@ type ItemRowProps = {
 };
 
 /** The circle checks it; the name opens its options. */
-export function ItemRow({ name, quantity, checked, faded, note, open, onCheck, onOpen, children }: ItemRowProps) {
+export function ItemRow({ name, quantity, checked, faded, fresh, note, open, onCheck, onOpen, children }: ItemRowProps) {
   return (
-    <div className={`row item${faded ? " faded" : ""}${open ? " open" : ""}`}>
+    <div className={`row item${faded ? " faded" : ""}${open ? " open" : ""}${fresh ? " fresh" : ""}`}>
       <label>
         <input type="checkbox" aria-label={name} checked={checked} onChange={onCheck} />
       </label>

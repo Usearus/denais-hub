@@ -3,6 +3,7 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { renderSVG } from "uqr";
 import { api } from "@/lib/api";
+import { useExitGhost } from "./motion";
 import type { HubState, Ingredient, Profile, Store } from "@/lib/types";
 
 type SheetProps = {
@@ -17,6 +18,7 @@ type SheetProps = {
 
 export function Sheet({ title, form = false, typing = true, onClose, children }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  useExitGhost(ref);
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();

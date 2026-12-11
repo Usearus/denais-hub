@@ -240,8 +240,8 @@ textarea.input { padding: 14px 16px; resize: none; overflow: hidden; line-height
 .tabs { position: fixed; z-index: 2; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; width: calc(100% - 16px); max-width: 480px; padding: 4px; border-radius: 36px; background: color-mix(in srgb, var(--hh-surface-raised) 85%, transparent); box-shadow: 0 8px 32px rgb(20 30 50 / 18%); }
 .tabs > i { position: absolute; top: 4px; left: 4px; width: calc((100% - 8px) / 4); height: 60px; border-radius: 30px; background: var(--hh-nav-selected-bg); transform: translateX(calc(var(--at) * 100%)); }
 .tabs button, .rail button { position: relative; }
-.tabs > i, .rail > i { transition: transform var(--hh-duration-base) ease-out; }
-.tabs, .rail { transition: transform var(--hh-duration-base) ease-out, opacity var(--hh-duration-base) ease-out, visibility var(--hh-duration-base); }
+.tabs > i, .rail > i { transition: transform var(--hh-duration-base) var(--hh-ease-smooth); }
+.tabs, .rail { transition: transform var(--hh-duration-base) var(--hh-ease-smooth), opacity var(--hh-duration-base) ease-out, visibility var(--hh-duration-base); view-transition-name: hh-menu; }
 .tabs.away, .rail.away { visibility: hidden; opacity: 0; }
 .tabs.away { transform: translate(-50%, calc(100% + 24px)); }
 .still, .still > i { transition: none !important; }
@@ -501,4 +501,61 @@ textarea.input { padding: 14px 16px; resize: none; overflow: hidden; line-height
   .review .item > button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 0 8px; }
   .review .item > button::after { grid-area: 1 / 2 / 3; align-self: center; }
   .review .item small { grid-area: 2 / 1; margin: 0; }
+}
+
+/* Motion. Apple's rules: only with a purpose, brief, leave the way you came, never block a tap, and optional.
+   Only transform, scale, translate and opacity move. */
+@keyframes hh-fade-in { from { opacity: 0; } }
+@keyframes hh-fade-out { to { opacity: 0; } }
+@keyframes hh-sheet-in { from { transform: translateY(100%); } }
+@keyframes hh-sheet-out { to { transform: translateY(100%); box-shadow: 0 0 0 100vmax rgb(20 30 50 / 0%); } }
+@keyframes hh-pop-in { from { opacity: 0; scale: 0.95; } }
+@keyframes hh-rise-in { from { opacity: 0; translate: 0 16px; } }
+@keyframes hh-drop-in { from { opacity: 0; translate: 0 -16px; } }
+@keyframes hh-slide-in { from { opacity: 0; translate: 24px 0; } }
+@keyframes hh-slide-out { to { opacity: 0; translate: 24px 0; } }
+
+/* Taps: a small press, the only motion on things used all the time. */
+:is(.button, .chip, .arrow, .account, .swatch, .close, .row input) { transition: scale 100ms ease-out; }
+:is(.button, .chip, .arrow, .account, .swatch, .close):active:not(:disabled) { scale: 0.96; }
+.row input { transition: scale var(--hh-duration-fast) var(--hh-ease-snappy), background-color var(--hh-duration-fast) ease-out, border-color var(--hh-duration-fast) ease-out; }
+.row input:active { scale: 0.85; }
+.item > button { transition: color var(--hh-duration-fast) ease-out; }
+
+/* Sheets rise from the bottom and drop back down. */
+.sheet[open] { animation: hh-sheet-in var(--hh-duration-slow) var(--hh-ease-smooth); }
+.sheet[open]::backdrop { animation: hh-fade-in var(--hh-duration-base) ease-out; }
+.sheet.ghost { display: block; z-index: 50; box-shadow: 0 0 0 100vmax rgb(20 30 50 / 40%); animation: hh-sheet-out var(--hh-duration-base) var(--hh-ease-exit) forwards; }
+
+/* Menus and popovers grow from their button. */
+.menu, .popover { animation: hh-pop-in var(--hh-duration-fast) var(--hh-ease-snappy); transform-origin: top left; }
+.add-menu .menu, .popover { transform-origin: top right; }
+.edit-line .menu { animation: none; } /* suggestions while typing */
+
+/* Toasts come in from their edge and fade away. */
+.toast { animation: hh-rise-in var(--hh-duration-base) var(--hh-ease-snappy); }
+.toast.success { animation-name: hh-drop-in; }
+.toast.ghost { z-index: 5; animation: hh-fade-out var(--hh-duration-fast) ease-in forwards; }
+
+/* An item added on another device fades in. */
+.row.fresh { animation: hh-fade-in var(--hh-duration-base) ease-out; }
+
+/* Screens: deeper slides in from the right, Back slides out to the right, tabs crossfade.
+   Taps go straight through, and the tab bar animates on its own. */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--hh-duration-fast); }
+[data-nav="deeper"]::view-transition-new(root) { animation: hh-slide-in var(--hh-duration-base) var(--hh-ease-smooth) both; }
+[data-nav="deeper"]::view-transition-old(root) { animation: hh-fade-out var(--hh-duration-fast) ease-in both; }
+[data-nav="back"]::view-transition-old(root) { animation: hh-slide-out 200ms var(--hh-ease-exit) both; }
+[data-nav="back"]::view-transition-new(root) { animation: hh-fade-in var(--hh-duration-base) ease-out both; }
+::view-transition-old(hh-menu) { display: none; }
+::view-transition-new(hh-menu) { animation: none; }
+
+/* Reduce Motion: nothing moves or scales; things just fade. */
+@media (prefers-reduced-motion: reduce) {
+  .sheet[open], .menu, .popover, .toast, .toast.success, .row.fresh { animation: hh-fade-in var(--hh-duration-fast) ease-out; }
+  .sheet.ghost { animation: hh-fade-out var(--hh-duration-fast) ease-out forwards; }
+  :is(.button, .chip, .arrow, .account, .swatch, .close, .row input):active { scale: none; }
+  [data-nav]::view-transition-old(root) { animation: hh-fade-out var(--hh-duration-fast) ease-out both; }
+  [data-nav]::view-transition-new(root) { animation: hh-fade-in var(--hh-duration-fast) ease-out both; }
 }
