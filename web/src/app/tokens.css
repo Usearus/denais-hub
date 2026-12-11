@@ -126,6 +126,19 @@
   --hh-weight-medium: 500;
   --hh-weight-semibold: 600;
   --hh-weight-bold: 700;
+  /* Elevation: how far something sits above the page. Use the lowest that reads.
+     low: round buttons on the canvas (Settings, profile, back, edit).
+     float: chrome that floats over content but isn't in your way (the tablet rail).
+     raised: things that appear on top for a moment or stay pinned (menus, popovers, toasts, phone tab bar).
+     lifted: something you are dragging.
+     knob: the thumb of a switch.
+     scrim: dims the page behind a sheet. Cards themselves have no shadow. */
+  --hh-shadow-low: 0 4px 16px rgb(20 30 50 / 8%);
+  --hh-shadow-float: 0 8px 32px rgb(20 30 50 / 8%);
+  --hh-shadow-raised: 0 8px 32px rgb(20 30 50 / 18%);
+  --hh-shadow-lifted: 0 12px 40px rgb(20 30 50 / 28%);
+  --hh-shadow-knob: 0 2px 6px rgb(20 30 50 / 20%);
+  --hh-scrim: rgb(20 30 50 / 40%);
   --hh-duration-fast: 150ms;
   --hh-duration-base: 250ms;
   --hh-duration-slow: 400ms;

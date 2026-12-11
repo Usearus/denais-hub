@@ -6,6 +6,7 @@ One web app for the kitchen tablet and phones, plus a small Android launcher tha
 - `launcher/`: the Android launcher. Run `gradlew assembleDebug` with JDK 17, then copy the APK to `web/public/home-hub.apk`. The web address is set in `gradle.properties`.
 - `supabase/migrations/`: the `home_hub` database schema.
 - `data/`: scripts that imported the old recipes.
+- `WRITING.md`: how the app's words are written. Shadows and other design tokens are in `web/src/app/tokens.css`.
 
 ## Access
 

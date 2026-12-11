@@ -21,7 +21,7 @@ export function useExitGhost(ref: RefObject<HTMLElement | null>) {
         ghost.removeAttribute("open");
         ghost.removeAttribute("id");
         ghost.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
-        ghost.classList.add("ghost");
+        ghost.classList.add("leaving");
         ghost.inert = true;
         ghost.setAttribute("aria-hidden", "true");
         Object.assign(ghost.style, {
