@@ -53,6 +53,8 @@ export type Meal = {
   photoPath: string | null;
   photoUrl: string | null;
 };
+/** Something added by hand before, offered again in the Add item sheet. */
+export type ItemSuggestion = { id: string; name: string; storeId: string };
 export type Item = { id: string; name: string; storeId: string; quantity: number; checked: boolean };
 
 export const STORE_COLORS = ["sky", "peach", "mint", "lilac", "butter", "blush"];

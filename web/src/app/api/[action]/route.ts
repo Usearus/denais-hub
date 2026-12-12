@@ -138,6 +138,7 @@ export async function GET(request: NextRequest, { params }: Context) {
       return response;
     }
     if (action === "ingredients") return reply(await rpc("list_ingredients", { p_token: hash(token ?? "") }));
+    if (action === "item-suggestions") return reply(await rpc("list_item_suggestions", { p_token: hash(token ?? "") }));
     if (action === "recipes") return reply(await rpc("list_recipes", { p_token: hash(token ?? "") }));
     if (action === "meals") {
       const [from, to] = ["from", "to"].map((name) => day(request.nextUrl.searchParams.get(name)));
@@ -218,6 +219,7 @@ const actions: Record<string, (body: Body, p_token: string) => Promise<unknown>>
     rpc("set_item_quantity", { p_token, p_item_id: uuid(body.id), p_quantity: count(body.quantity, 10_000) }),
   "item-store": async (body, p_token) =>
     rpc("set_item_store", { p_token, p_item_id: uuid(body.id), p_store_id: uuid(body.storeId) }),
+  "forget-suggestion": async (body, p_token) => rpc("forget_item_suggestion", { p_token, p_id: uuid(body.id) }),
   "check-item": async (body, p_token) =>
     rpc("check_item", { p_token, p_item_id: uuid(body.id), p_checked: flag(body.checked) }),
   "clear-items": async (body, p_token) =>

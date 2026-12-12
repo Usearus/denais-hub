@@ -5,8 +5,8 @@ import { renderSVG } from "uqr";
 import { api } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { useExitGhost } from "./motion";
-import { isUnassigned } from "@/lib/protein";
-import type { HubState, Ingredient, Profile, Store } from "@/lib/types";
+import { isUnassigned, storeName } from "@/lib/protein";
+import type { HubState, Ingredient, ItemSuggestion, Profile, Store } from "@/lib/types";
 
 type SheetProps = {
   title: string;
@@ -92,12 +92,14 @@ export function AddItem({ stores, onAdd, onNewStore, onClose }: AddItemProps) {
   const [newStore, setNewStore] = useState<string | null>(null);
   const [waitingFor, setWaitingFor] = useState("");
   const [known, setKnown] = useState<Ingredient[]>([]);
+  const [past, setPast] = useState<ItemSuggestion[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     // Suggestions only; adding works without them.
     api<Ingredient[]>("ingredients").then(setKnown, () => {});
+    api<ItemSuggestion[]>("item-suggestions").then(setPast, () => {});
   }, []);
 
   function rename(value: string) {
@@ -108,10 +110,32 @@ export function AddItem({ stores, onAdd, onNewStore, onClose }: AddItemProps) {
 
   // A few recipe ingredients to tap, which also picks their usual store. Not the phone's own list, which glitches in sheets.
   const typed = name.trim().toLowerCase();
+  // Things added by hand before: the latest ones, or the ones that match what's typed.
+  const again = past.filter((p) => p.name.toLowerCase().includes(typed)).slice(0, 6);
   const suggestions =
     typed.length < 2 || known.some((i) => i.name.toLowerCase() === typed)
       ? []
-      : known.filter((i) => i.name.toLowerCase().includes(typed)).slice(0, 4);
+      : known.filter((i) => i.name.toLowerCase().includes(typed) && !again.some((p) => p.name.toLowerCase() === i.name.toLowerCase())).slice(0, 4);
+
+  async function addAgain(item: ItemSuggestion) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    const store = stores.some((s) => s.id === item.storeId) ? item.storeId : storeId!;
+    if (await onAdd(item.name, 1, store)) {
+      haptic("confirm");
+      onClose();
+    } else {
+      setError("That didn’t save. Try again.");
+      setBusy(false);
+    }
+  }
+
+  function forget(item: ItemSuggestion) {
+    haptic("tick");
+    setPast(past.filter((p) => p.id !== item.id));
+    api<ItemSuggestion[]>("forget-suggestion", { id: item.id }).then(setPast, () => {});
+  }
 
   // Picks the new store once it arrives with the saved state.
   useEffect(() => {
@@ -166,6 +190,21 @@ export function AddItem({ stores, onAdd, onNewStore, onClose }: AddItemProps) {
           autoCorrect="off"
           onChange={(event) => rename(event.target.value)}
         />
+        {again.length > 0 && (
+          <ul className="again" aria-label="Added before">
+            {again.map((item) => (
+              <li key={item.id}>
+                <button type="button" className="again-add" disabled={busy} onClick={() => addAgain(item)}>
+                  <span>{item.name}</span>
+                  <small>{storeName(stores.find((s) => s.id === item.storeId) ?? { id: "", name: "Unassigned", color: "" })}</small>
+                </button>
+                <button type="button" className="close" aria-label={`Remove ${item.name} from suggestions`} onClick={() => forget(item)}>
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {suggestions.length > 0 && (
           <div className="chips suggestions">
             {suggestions.map((i) => (
