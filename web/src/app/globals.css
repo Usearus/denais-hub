@@ -23,9 +23,6 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .clock .account { padding: 0; box-shadow: var(--hh-shadow-low); }
 .clock .avatar { width: 56px; height: 56px; font-size: 26px; }
 mark { border-radius: 4px; background: var(--hh-tint-butter-fill); color: inherit; }
-.chips.one-line { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.chips.one-line::-webkit-scrollbar { display: none; }
-.one-line .chip { flex: none; white-space: nowrap; }
 .add-menu { position: relative; }
 .add-menu .menu { z-index: 3; left: auto; right: 0; }
 .summary { margin-top: 4px; color: var(--hh-text-secondary); font-size: 15px; }
@@ -346,7 +343,10 @@ textarea.input { padding: 14px 16px; resize: none; overflow: hidden; line-height
 .stepper { display: flex; align-items: center; gap: 16px; }
 .stepper button { width: 56px; height: 56px; border-radius: 50%; background: var(--hh-surface-sunken); font-size: 26px; }
 .stepper output { min-width: 36px; text-align: center; font-size: 22px; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Chips sit in one row that swipes sideways instead of wrapping. The padding keeps pressed and focus rings from being cut off. */
+.chips { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 3px; margin: -3px; }
+.chips::-webkit-scrollbar { display: none; }
+.chips > * { flex: none; white-space: nowrap; }
 .chip { min-height: 48px; padding: 0 18px; border-radius: 999px; background: var(--hh-surface-sunken); font-weight: 600; }
 .chip[aria-pressed="true"] { background: var(--hh-action-primary-bg); color: var(--hh-action-primary-text); }
 .qr { text-align: center; }
@@ -687,3 +687,8 @@ label.setting { cursor: pointer; }
   .again-add { min-height: 56px; font-size: 19px; }
   .again .close { width: 56px; height: 56px; }
 }
+/* In sheets, chip rows run to the screen edge so it's clear there are more to swipe to. */
+.sheet .chips { margin-inline: -20px; padding-inline: 20px; scroll-padding-inline: 20px; }
+@media (min-width: 600px) { .sheet .chips { margin-inline: -32px; padding-inline: 32px; scroll-padding-inline: 32px; } }
+/* A grid or flex cell holding a chip row may shrink, so the row scrolls instead of widening the page. */
+:has(> .chips) { min-width: 0; }

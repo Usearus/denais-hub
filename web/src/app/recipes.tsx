@@ -138,7 +138,7 @@ function Library({ recipes, search, protein, scroll, onSearch, onProtein }: Libr
         value={search}
         onChange={(event) => onSearch(event.target.value)}
       />
-      <div className="chips on-canvas one-line">
+      <div className="chips on-canvas">
         {Object.entries({ "": "All", ...PROTEINS })
           .filter(([key]) => !key || !recipes || recipes.some((r) => r.protein === key))
           .map(([key, name]) => (
