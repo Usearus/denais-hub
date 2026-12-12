@@ -98,7 +98,7 @@ try {
     const added = await phone("add-item", once);
     const item = added.data.items.find((i) => i.name === itemName && !i.checked);
     assert.equal(item.quantity, first.quantity, "a resent item is added once");
-    assert.ok((await phone("ingredients")).data.some((i) => i.name === itemName), "a new item is also an ingredient");
+    assert.ok((await phone("item-suggestions")).data.some((i) => i.name === itemName), "a hand-added item is offered again");
     await phone("check-item", { id: item.id, checked: true });
     assert.equal((await tablet("state")).data.items.find((i) => i.id === item.id).checked, true);
     console.log(`${name}: signed in, added and checked an item, tablet saw it`);
@@ -107,6 +107,7 @@ try {
 } finally {
   await db.from("planned_meals").delete().eq("title", itemName);
   await db.from("shopping_items").delete().eq("name", itemName);
+  await db.from("item_suggestions").delete().eq("name", itemName);
   await db.from("ingredients").delete().eq("name", itemName);
   await db.from("recipes").delete().eq("name", itemName);
   if (photos.length) await db.storage.from("home-hub-photos").remove(photos);
