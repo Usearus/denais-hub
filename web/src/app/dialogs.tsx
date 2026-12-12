@@ -29,13 +29,13 @@ export function Sheet({ title, form = false, typing = true, warning = false, onC
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
-    (typing ? dialog?.querySelector("input") : dialog)?.focus();
+    (typing ? dialog?.querySelector("input") : dialog)?.focus({ preventScroll: true });
     return () => dialog?.close();
   }, [typing]);
   return (
     <dialog
       ref={ref}
-      className={form ? "sheet form" : "sheet"}
+      className={`sheet${form ? " form" : ""}${typing ? " typing" : ""}`}
       tabIndex={-1}
       aria-label={title}
       onCancel={onClose}
@@ -88,7 +88,6 @@ export function AddItem({ stores, onAdd, onNewStore, onClose }: AddItemProps) {
   const spare = stores.find(isUnassigned);
   const named = stores.filter((s) => s !== spare);
   const [name, setName] = useState("");
-  const [quantity, setQuantity] = useState(1);
   const [storeId, setStoreId] = useState(spare?.id ?? stores[0]?.id);
   const [newStore, setNewStore] = useState<string | null>(null);
   const [waitingFor, setWaitingFor] = useState("");
@@ -106,6 +105,13 @@ export function AddItem({ stores, onAdd, onNewStore, onClose }: AddItemProps) {
     const match = known.find((i) => i.name.toLowerCase() === value.trim().toLowerCase());
     if (match) setStoreId(match.storeId);
   }
+
+  // A few recipe ingredients to tap, which also picks their usual store. Not the phone's own list, which glitches in sheets.
+  const typed = name.trim().toLowerCase();
+  const suggestions =
+    typed.length < 2 || known.some((i) => i.name.toLowerCase() === typed)
+      ? []
+      : known.filter((i) => i.name.toLowerCase().includes(typed)).slice(0, 4);
 
   // Picks the new store once it arrives with the saved state.
   useEffect(() => {
@@ -138,7 +144,7 @@ export function AddItem({ stores, onAdd, onNewStore, onClose }: AddItemProps) {
     setBusy(true);
     setError("");
     // Offline, it waits on this device and is sent later, so this still counts as added.
-    if (await onAdd(name, quantity, storeId!)) {
+    if (await onAdd(name, 1, storeId!)) {
       haptic("confirm");
       onClose();
     } else {
@@ -154,19 +160,21 @@ export function AddItem({ stores, onAdd, onNewStore, onClose }: AddItemProps) {
         <input
           id="item-name"
           className="input"
-          list="known-items"
           value={name}
           maxLength={80}
           autoComplete="off"
+          autoCorrect="off"
           onChange={(event) => rename(event.target.value)}
         />
-        <datalist id="known-items">
-          {known.map((i) => (
-            <option key={i.name} value={i.name} />
-          ))}
-        </datalist>
-        <span className="label">Quantity</span>
-        <Stepper value={quantity} onChange={setQuantity} />
+        {suggestions.length > 0 && (
+          <div className="chips suggestions">
+            {suggestions.map((i) => (
+              <button key={i.id} type="button" className="chip" onClick={() => rename(i.name)}>
+                {i.name}
+              </button>
+            ))}
+          </div>
+        )}
         <span className="label">Store</span>
         <div className="chips">
           {named.map((store) => (

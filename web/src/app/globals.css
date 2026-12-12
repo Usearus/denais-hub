@@ -668,3 +668,9 @@ label.setting { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .item .name { transition: color var(--hh-duration-fast) ease-out; }
 }
+
+/* A sheet that opens the keyboard fades in on touch screens: sliding while the phone focuses a moving field blocks typing on iPhone. */
+@media (pointer: coarse) {
+  .sheet.typing[open] { animation: hh-fade-in var(--hh-duration-fast) ease-out; }
+}
+.suggestions { margin-top: 8px; }
