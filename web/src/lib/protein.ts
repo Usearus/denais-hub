@@ -1,16 +1,4 @@
-import type { Recipe, Store } from "./types";
-
-/** Recipe filters, worked out from each recipe's ingredients. */
-export const PROTEINS = {
-  chicken: "Chicken",
-  beef: "Beef",
-  pork: "Pork",
-  turkey: "Turkey",
-  fish: "Fish",
-  powder: "Protein powder",
-  meatless: "Meatless",
-};
-export type Protein = keyof typeof PROTEINS;
+import type { Protein, Store } from "./types";
 
 // Chicken broth or stuffing mix doesn't make a chicken dish.
 const NOT_THE_MEAT = /broth|stock|bouillon|stuffing|seasoning|soup|gravy/;
@@ -23,12 +11,12 @@ const WORDS: [Protein, RegExp][] = [
   ["powder", /\bprotein (powder|shake)\b|\bwhey\b/],
 ];
 
-export function proteins(recipe: Recipe): Protein[] {
+/** A first guess from the ingredients, for a recipe nobody has picked one for. */
+export function guessProtein(name: string, ingredients: string[]): Protein {
   // With no ingredients written down yet, the name is all there is to go on.
-  const lines = recipe.ingredients.length ? recipe.ingredients.map((l) => l.name ?? "") : [recipe.name];
+  const lines = ingredients.length ? ingredients : [name];
   const names = lines.map((n) => n.toLowerCase()).filter((n) => !NOT_THE_MEAT.test(n));
-  const found = WORDS.filter(([, word]) => names.some((n) => word.test(n))).map(([key]) => key);
-  return found.length ? found : ["meatless"];
+  return WORDS.find(([, word]) => names.some((n) => word.test(n)))?.[0] ?? "meatless";
 }
 
 /** The catch-all store. It was called Other before. */

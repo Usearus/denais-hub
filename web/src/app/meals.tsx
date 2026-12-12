@@ -217,12 +217,10 @@ function AddMeal({ place, save, onClose }: FormProps) {
   const [note, setNote] = useState("");
   const [search, setSearch] = useState("");
 
-  // Breakfasts first for breakfast, and mains first otherwise.
-  const likely = place.slot === "breakfast" ? "breakfast" : "main";
+  // For lunch and dinner, dishes built around a meat or fish come first.
+  const main = (r: Recipe) => Number(place.slot !== "breakfast" && r.protein !== "meatless" && r.protein !== "powder");
   const query = search.trim().toLowerCase();
-  const found = recipes
-    ?.filter((r) => r.name.toLowerCase().includes(query))
-    .sort((a, b) => Number(b.category === likely) - Number(a.category === likely));
+  const found = recipes?.filter((r) => r.name.toLowerCase().includes(query)).sort((a, b) => main(b) - main(a));
   const ready = eatOut || !!recipe;
 
   function submit(event: FormEvent) {

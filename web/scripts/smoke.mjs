@@ -60,7 +60,7 @@ try {
 
   const { path } = (await tablet("photo", new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), "image/jpeg")).data;
   photos.push(path);
-  const recipe = { name: itemName, category: "main", steps: [{ text: "Cook" }], ingredients: [], photo: { path, url: null } };
+  const recipe = { name: itemName, protein: "meatless", steps: [{ text: "Cook" }], ingredients: [], photo: { path, url: null } };
   const made = (await tablet("save-recipe", recipe)).data;
   assert.equal(made.recipes.find((r) => r.id === made.id).photoPath, path);
   assert.equal((await tablet(`photo?path=${path}`)).data.byteLength, 4);

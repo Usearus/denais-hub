@@ -19,7 +19,7 @@ export type Step = { section?: string | null; text: string };
 export type Recipe = {
   id: string;
   name: string;
-  category: string;
+  protein: Protein;
   servings: number | null;
   notes: string | null;
   photoPath: string | null;
@@ -27,13 +27,17 @@ export type Recipe = {
   steps: Step[];
   ingredients: RecipeLine[];
 };
-export const CATEGORIES: Record<string, string> = {
-  breakfast: "Breakfast",
-  main: "Main",
-  side: "Side",
-  snack_dessert: "Snack/Dessert",
-  drink: "Drink",
+/** Each recipe has one, used to filter recipes. */
+export const PROTEINS = {
+  chicken: "Chicken",
+  beef: "Beef",
+  pork: "Pork",
+  turkey: "Turkey",
+  fish: "Fish",
+  powder: "Protein powder",
+  meatless: "Meatless",
 };
+export type Protein = keyof typeof PROTEINS;
 export const SLOTS = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" };
 export type Slot = keyof typeof SLOTS;
 /** One dish. With no recipeId there is nothing to open: "Eating out" (custom), or a deleted recipe. */

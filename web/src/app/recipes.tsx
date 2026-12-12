@@ -5,11 +5,10 @@ import { formatAmount } from "@/lib/amounts";
 import { api } from "@/lib/api";
 import { getLauncher } from "@/lib/launcher";
 import { photoSrc } from "@/lib/photos";
-import { CATEGORIES, type Recipe, type Store, STORE_COLORS } from "@/lib/types";
+import { PROTEINS, type Recipe, type Store, STORE_COLORS } from "@/lib/types";
 import { Back } from "./rail";
 import { Empty, Placeholder } from "./states";
 import { RecipeForm } from "./recipe-form";
-import { type Protein, PROTEINS, proteins } from "@/lib/protein";
 
 // Kept between visits, so the library opens right away.
 let known: Recipe[] | null = null;
@@ -60,7 +59,7 @@ type RecipesProps = { id?: string; edit: boolean; stores: Store[]; kind: "tablet
 export function Recipes({ id, edit, stores, kind }: RecipesProps) {
   const { recipes, offline, show } = useRecipes();
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
+  const [protein, setProtein] = useState("");
   const scroll = useRef(0);
   const recipe = recipes?.find((r) => r.id === id);
 
@@ -78,7 +77,7 @@ export function Recipes({ id, edit, stores, kind }: RecipesProps) {
     );
   } else {
     screen = (
-      <Library recipes={recipes} search={search} category={category} scroll={scroll} onSearch={setSearch} onCategory={setCategory} />
+      <Library recipes={recipes} search={search} protein={protein} scroll={scroll} onSearch={setSearch} onProtein={setProtein} />
     );
   }
 
@@ -97,13 +96,13 @@ export function Recipes({ id, edit, stores, kind }: RecipesProps) {
 type LibraryProps = {
   recipes: Recipe[] | null;
   search: string;
-  category: string;
+  protein: string;
   scroll: { current: number };
   onSearch: (text: string) => void;
-  onCategory: (category: string) => void;
+  onProtein: (protein: string) => void;
 };
 
-function Library({ recipes, search, category, scroll, onSearch, onCategory }: LibraryProps) {
+function Library({ recipes, search, protein, scroll, onSearch, onProtein }: LibraryProps) {
   useLayoutEffect(() => {
     window.scrollTo(0, scroll.current);
     const remember = () => {
@@ -114,10 +113,9 @@ function Library({ recipes, search, category, scroll, onSearch, onCategory }: Li
   }, [scroll]);
 
   const query = search.trim().toLowerCase();
-  const kinds = new Map(recipes?.map((r) => [r.id, proteins(r)]));
   const found = recipes?.filter(
     (r) =>
-      (!category || kinds.get(r.id)?.includes(category as Protein)) &&
+      (!protein || r.protein === protein) &&
       (r.name.toLowerCase().includes(query) || r.ingredients.some((l) => l.name.toLowerCase().includes(query))),
   );
 
@@ -142,9 +140,9 @@ function Library({ recipes, search, category, scroll, onSearch, onCategory }: Li
       />
       <div className="chips on-canvas one-line">
         {Object.entries({ "": "All", ...PROTEINS })
-          .filter(([key]) => !key || !recipes || [...kinds.values()].some((k) => k.includes(key as Protein)))
+          .filter(([key]) => !key || !recipes || recipes.some((r) => r.protein === key))
           .map(([key, name]) => (
-          <button key={key} className="chip" aria-pressed={key === category} onClick={() => onCategory(key)}>
+          <button key={key} className="chip" aria-pressed={key === protein} onClick={() => onProtein(key)}>
             {name}
           </button>
         ))}
@@ -157,18 +155,18 @@ function Library({ recipes, search, category, scroll, onSearch, onCategory }: Li
             <strong>
               <Highlight text={recipe.name} query={query} />
             </strong>
-            <span>{recipe.servings ? `Serves ${recipe.servings}` : CATEGORIES[recipe.category]}</span>
+            <span>{recipe.servings ? `Serves ${recipe.servings}` : PROTEINS[recipe.protein]}</span>
           </button>
         ))}
       </div>
       {found?.length === 0 &&
-        (search.trim() || category ? (
+        (search.trim() || protein ? (
           <Empty
             text="No recipes match"
             action="Clear search"
             onClick={() => {
               onSearch("");
-              onCategory("");
+              onProtein("");
             }}
           />
         ) : (
@@ -248,10 +246,7 @@ function Detail({ recipe, stores }: { recipe: Recipe; stores: Store[] }) {
         <Back />
         <div className="title">
           <h1>{recipe.name}</h1>
-          <p className="summary">
-            {CATEGORIES[recipe.category]}
-            {recipe.servings && `, serves ${recipe.servings}`}
-          </p>
+          {recipe.servings && <p className="summary">Serves {recipe.servings}</p>}
         </div>
         <button className="arrow" aria-label="Edit" onClick={edit}>
           <svg className="icon" viewBox="0 0 24 24" aria-hidden>

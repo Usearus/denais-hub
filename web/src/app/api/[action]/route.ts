@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { BUILD, COOKIE, DbError, getState, hash, newCode, newToken, photos, rpc } from "@/lib/db";
 import { fetchImage, MAX_IMAGE } from "@/lib/fetch-image";
-import { CATEGORIES, SLOTS, STORE_COLORS } from "@/lib/types";
+import { PROTEINS, SLOTS, STORE_COLORS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -79,11 +79,11 @@ function link(value: unknown): string {
 }
 
 function recipe(body: Body) {
-  if (typeof body.category !== "string" || !Object.hasOwn(CATEGORIES, body.category)) throw new BadRequest();
+  if (typeof body.protein !== "string" || !Object.hasOwn(PROTEINS, body.protein)) throw new BadRequest();
   const photo = body.photo as Body | undefined;
   return {
     name: text(body.name, 100),
-    category: body.category,
+    protein: body.protein,
     servings: optional(body.servings, (n) => count(n, 99)),
     notes: optional(body.notes, (notes) => text(notes, 5000)),
     steps: list(body.steps, 100, (s) => ({ section: optional(s.section, (v) => text(v, 100)), text: text(s.text, 5000) })),

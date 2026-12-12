@@ -301,7 +301,8 @@ type IdeasProps = { monday: string; bind: (recipe: Recipe) => object; onRecipe: 
 function Ideas({ monday, bind, onRecipe }: IdeasProps) {
   const { recipes } = useRecipes();
   const shuffle = ({ id }: Recipe) => [...(monday + id)].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 1_000_003, 7);
-  const mains = recipes?.filter((r) => r.category === "main").sort((a, b) => shuffle(a) - shuffle(b));
+  // Dishes built around a meat or fish; sides, drinks and desserts are mostly meatless.
+  const mains = recipes?.filter((r) => r.protein !== "meatless" && r.protein !== "powder").sort((a, b) => shuffle(a) - shuffle(b));
 
   return (
     <section className="card ideas">

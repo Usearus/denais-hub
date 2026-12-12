@@ -5,7 +5,8 @@ import { formatQuantity, parseQuantity } from "@/lib/amounts";
 import { api } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { photoSrc, uploadPhoto } from "@/lib/photos";
-import { CATEGORIES, type Ingredient, type Recipe, type RecipeLine, type Step, type Store } from "@/lib/types";
+import { guessProtein } from "@/lib/protein";
+import { type Ingredient, PROTEINS, type Recipe, type RecipeLine, type Step, type Store } from "@/lib/types";
 import { Sheet } from "./dialogs";
 import { IngredientForm, useIngredients } from "./ingredients";
 import { Back } from "./rail";
@@ -17,7 +18,8 @@ import { saveError } from "./stores";
 type Draft = {
   name: string;
   servings: string;
-  category: string;
+  /** Empty until picked; saving then guesses from the ingredients. */
+  protein: string;
   notes: string;
   lines: Line[];
   steps: (Step & { key: number })[];
@@ -44,7 +46,7 @@ const newLine = (section: string | null): Line => ({
 const toDraft = (recipe: Recipe | null): Draft => ({
   name: recipe?.name ?? "",
   servings: recipe?.servings ? String(recipe.servings) : "",
-  category: recipe?.category ?? "main",
+  protein: recipe?.protein ?? "",
   notes: recipe?.notes ?? "",
   lines: recipe?.ingredients.map((l) => ({ ...l, key: newKey(), amount: formatQuantity(l) })) ?? [newLine(null)],
   steps: recipe?.steps.map((s) => ({ ...s, key: newKey() })) ?? [],
@@ -111,7 +113,7 @@ export function RecipeForm({ recipe, stores, kind, onSaved }: RecipeFormProps) {
 
   async function save() {
     if (busy) return;
-    const { name, servings, category, notes } = draft;
+    const { name, servings, notes } = draft;
     if (!name.trim()) return stop("Add a name.");
     if (servings && !/^[1-9]\d?$/.test(servings)) return stop("Servings should be a number from 1 to 99.");
 
@@ -139,7 +141,7 @@ export function RecipeForm({ recipe, stores, kind, onSaved }: RecipeFormProps) {
       const saved = await api<{ id: string; recipes: Recipe[] }>("save-recipe", {
         id: recipe?.id,
         name,
-        category,
+        protein: draft.protein || guessProtein(name, lines.map((l) => l.name)),
         servings: servings ? Number(servings) : null,
         notes: notes.trim() || null,
         steps: draft.steps.filter((s) => s.text.trim()),
@@ -208,10 +210,10 @@ export function RecipeForm({ recipe, stores, kind, onSaved }: RecipeFormProps) {
             autoComplete="off"
             onChange={(e) => update({ servings: e.target.value.trim() })}
           />
-          <span className="label">Category</span>
+          <span className="label">Protein</span>
           <div className="chips on-canvas">
-            {Object.entries(CATEGORIES).map(([key, name]) => (
-              <button key={key} className="chip" aria-pressed={key === draft.category} onClick={() => update({ category: key })}>
+            {Object.entries(PROTEINS).map(([key, name]) => (
+              <button key={key} className="chip" aria-pressed={key === draft.protein} onClick={() => update({ protein: key })}>
                 {name}
               </button>
             ))}
