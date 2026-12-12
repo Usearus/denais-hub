@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Empty } from "./states";
+import { isUnassigned, storeName } from "@/lib/protein";
 import type { Item, Store } from "@/lib/types";
 import { Sheet, Stepper } from "./dialogs";
 
@@ -11,19 +12,36 @@ type ShoppingProps = {
   kind: "tablet" | "phone";
   onCheck: (item: Item) => void;
   onQuantity: (item: Item, quantity: number) => void;
+  onStore: (item: Item, storeId: string) => void;
   onClear: () => void;
   onAdd: () => void;
   onFromPlan: () => void;
 };
 
 /** A card on the tablet's home screen, and a screen of its own. */
-export function Shopping({ items, stores, kind, onCheck, onQuantity, onClear, onAdd, onFromPlan }: ShoppingProps) {
+const SHUT_KEY = "hh-shut-stores";
+
+export function Shopping({ items, stores, kind, onCheck, onQuantity, onStore, onClear, onAdd, onFromPlan }: ShoppingProps) {
+  // Folded stores stay folded on this device.
+  const [shut, setShut] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      setShut(JSON.parse(localStorage.getItem(SHUT_KEY) ?? "[]"));
+    } catch {}
+  }, []);
+  const fold = (id: string) => {
+    const next = shut.includes(id) ? shut.filter((s) => s !== id) : [...shut, id];
+    setShut(next);
+    localStorage.setItem(SHUT_KEY, JSON.stringify(next));
+  };
   const known = useRef<Set<string> | null>(null);
   const fresh = (id: string) => known.current !== null && !known.current.has(id);
   useEffect(() => {
     known.current = new Set(items.map((i) => i.id));
   }, [items]);
   const [open, setOpen] = useState("");
+  // Unassigned always comes last, even after stores added later.
+  const ordered = [...stores.filter((s) => !isUnassigned(s)), ...stores.filter(isUnassigned)];
   const left = items.filter((i) => !i.checked).length;
   const checked = items.length - left;
 
@@ -44,17 +62,27 @@ export function Shopping({ items, stores, kind, onCheck, onQuantity, onClear, on
         <AddMenu onAdd={onAdd} onFromPlan={onFromPlan} />
       </div>
       {items.length === 0 && <Empty text="Nothing on the list" action="Add item" onClick={onAdd} />}
-      {stores.map((store) => {
+      {ordered.map((store) => {
         const rows = items.filter((i) => i.storeId === store.id);
         if (!rows.length) return null;
         return (
-          <div key={store.id} className="store">
+          <div key={store.id} className={`store${shut.includes(store.id) ? " shut" : ""}`}>
             <h2>
-              <span>
-                <i className="dot" style={{ background: `var(--hh-tint-${store.color}-accent)` }} />
-                {store.name}
-              </span>
-              <span>{rows.filter((i) => !i.checked).length} left</span>
+              <button aria-expanded={!shut.includes(store.id)} onClick={() => fold(store.id)}>
+                <span>
+                  <i
+                    className="dot"
+                    style={{ background: isUnassigned(store) ? "var(--hh-control-border)" : `var(--hh-tint-${store.color}-accent)` }}
+                  />
+                  {storeName(store)}
+                </span>
+                <span>
+                  {rows.filter((i) => !i.checked).length} left
+                  <svg viewBox="0 0 24 24" aria-hidden>
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </span>
+              </button>
             </h2>
             <div className="store-items">
             {rows.map((item) => (
@@ -63,13 +91,21 @@ export function Shopping({ items, stores, kind, onCheck, onQuantity, onClear, on
                 name={item.name}
                 quantity={item.quantity}
                 checked={item.checked}
+                struck={item.checked}
                 faded={item.checked}
                 fresh={fresh(item.id)}
                 open={open === item.id}
                 onCheck={() => onCheck(item)}
                 onOpen={() => setOpen(item.id)}
               >
-                <Quantity item={item} kind={kind} onClose={() => setOpen("")} onSave={(quantity) => onQuantity(item, quantity)} />
+                <Quantity
+                  item={item}
+                  stores={ordered}
+                  kind={kind}
+                  onClose={() => setOpen("")}
+                  onSave={(quantity) => onQuantity(item, quantity)}
+                  onStore={(storeId) => onStore(item, storeId)}
+                />
               </ItemRow>
             ))}
             </div>
@@ -130,6 +166,8 @@ type ItemRowProps = {
   name: string;
   quantity: number;
   checked: boolean;
+  /** Crossed out, for something already in the cart. */
+  struck?: boolean;
   /** Just arrived, so it fades in. */
   fresh?: boolean;
   faded: boolean;
@@ -143,16 +181,18 @@ type ItemRowProps = {
 };
 
 /** The circle checks it; the name opens its options. */
-export function ItemRow({ name, quantity, checked, faded, fresh, note, open, onCheck, onOpen, children }: ItemRowProps) {
+export function ItemRow({ name, quantity, checked, struck, faded, fresh, note, open, onCheck, onOpen, children }: ItemRowProps) {
   return (
-    <div className={`row item${faded ? " faded" : ""}${open ? " open" : ""}${fresh ? " fresh" : ""}`}>
+    <div className={`row item${faded ? " faded" : ""}${struck ? " struck" : ""}${open ? " open" : ""}${fresh ? " fresh" : ""}`}>
       <label>
         <input type="checkbox" aria-label={name} checked={checked} onChange={onCheck} />
       </label>
       <button aria-haspopup="dialog" aria-expanded={open} onClick={onOpen}>
         <span>
-          {name}
-          {quantity > 1 && ` (${quantity})`}
+          <span className="name">
+            {name}
+            {quantity > 1 && ` (${quantity})`}
+          </span>
         </span>
         {note && <small>{note}</small>}
       </button>
@@ -161,10 +201,17 @@ export function ItemRow({ name, quantity, checked, faded, fresh, note, open, onC
   );
 }
 
-type QuantityProps = { item: Item; kind: "tablet" | "phone"; onSave: (quantity: number) => void; onClose: () => void };
+type QuantityProps = {
+  item: Item;
+  stores: Store[];
+  kind: "tablet" | "phone";
+  onSave: (quantity: number) => void;
+  onStore: (storeId: string) => void;
+  onClose: () => void;
+};
 
-/** Saves once, on closing, so quick taps can't reach the server out of order. */
-function Quantity({ item, kind, onSave, onClose }: QuantityProps) {
+/** Saves the quantity once, on closing, so quick taps can't reach the server out of order. Picking a store moves it and closes. */
+function Quantity({ item, stores, kind, onSave, onStore, onClose }: QuantityProps) {
   const [quantity, setQuantity] = useState(item.quantity);
   const [before] = useState(item.quantity);
 
@@ -178,6 +225,22 @@ function Quantity({ item, kind, onSave, onClose }: QuantityProps) {
       <div className="option">
         <span>{kind === "tablet" ? item.name : "Quantity"}</span>
         <Stepper value={quantity} onChange={setQuantity} />
+      </div>
+      <span className="label">Store</span>
+      <div className="chips item-stores">
+        {stores.map((store) => (
+          <button
+            key={store.id}
+            className="chip"
+            aria-pressed={store.id === item.storeId}
+            onClick={() => {
+              close();
+              if (store.id !== item.storeId) onStore(store.id);
+            }}
+          >
+            {storeName(store)}
+          </button>
+        ))}
       </div>
     </Options>
   );

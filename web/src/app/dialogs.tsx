@@ -5,6 +5,7 @@ import { renderSVG } from "uqr";
 import { api } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { useExitGhost } from "./motion";
+import { isUnassigned } from "@/lib/protein";
 import type { HubState, Ingredient, Profile, Store } from "@/lib/types";
 
 type SheetProps = {
@@ -75,12 +76,22 @@ export function Stepper({ value, onChange }: { value: number; onChange: (value: 
   );
 }
 
-type AddItemProps = { stores: Store[]; onAdd: (name: string, quantity: number, storeId: string) => Promise<boolean>; onClose: () => void };
+type AddItemProps = {
+  stores: Store[];
+  onAdd: (name: string, quantity: number, storeId: string) => Promise<boolean>;
+  onNewStore: (name: string) => Promise<boolean>;
+  onClose: () => void;
+};
 
-export function AddItem({ stores, onAdd, onClose }: AddItemProps) {
+/** With no store picked, it goes under Unassigned. */
+export function AddItem({ stores, onAdd, onNewStore, onClose }: AddItemProps) {
+  const spare = stores.find(isUnassigned);
+  const named = stores.filter((s) => s !== spare);
   const [name, setName] = useState("");
   const [quantity, setQuantity] = useState(1);
-  const [storeId, setStoreId] = useState(stores[0]?.id);
+  const [storeId, setStoreId] = useState(spare?.id ?? stores[0]?.id);
+  const [newStore, setNewStore] = useState<string | null>(null);
+  const [waitingFor, setWaitingFor] = useState("");
   const [known, setKnown] = useState<Ingredient[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -94,6 +105,31 @@ export function AddItem({ stores, onAdd, onClose }: AddItemProps) {
     setName(value);
     const match = known.find((i) => i.name.toLowerCase() === value.trim().toLowerCase());
     if (match) setStoreId(match.storeId);
+  }
+
+  // Picks the new store once it arrives with the saved state.
+  useEffect(() => {
+    const made = waitingFor && stores.find((s) => s.name.toLowerCase() === waitingFor.toLowerCase());
+    if (!made) return;
+    setStoreId(made.id);
+    setWaitingFor("");
+  }, [stores, waitingFor]);
+
+  async function saveStore() {
+    const typed = newStore?.trim();
+    if (!typed) return setNewStore(null);
+    const known = stores.find((s) => s.name.toLowerCase() === typed.toLowerCase());
+    if (known) {
+      setStoreId(known.id);
+      return setNewStore(null);
+    }
+    setError("");
+    if (await onNewStore(typed)) {
+      setWaitingFor(typed);
+      setNewStore(null);
+    } else {
+      setError("That store didn’t save. Try again.");
+    }
   }
 
   async function submit(event: FormEvent) {
@@ -133,17 +169,47 @@ export function AddItem({ stores, onAdd, onClose }: AddItemProps) {
         <Stepper value={quantity} onChange={setQuantity} />
         <span className="label">Store</span>
         <div className="chips">
-          {stores.map((store) => (
+          {named.map((store) => (
             <button
               key={store.id}
               type="button"
               className="chip"
               aria-pressed={store.id === storeId}
-              onClick={() => setStoreId(store.id)}
+              onClick={() => setStoreId(store.id === storeId && spare ? spare.id : store.id)}
             >
               {store.name}
             </button>
           ))}
+          {newStore === null ? (
+            <button type="button" className="chip add-chip" onClick={() => setNewStore("")}>
+              Add
+            </button>
+          ) : (
+            <span className="new-store">
+              <input
+                className="input"
+                aria-label="New store"
+                value={newStore}
+                maxLength={40}
+                autoFocus
+                autoComplete="off"
+                onChange={(event) => setNewStore(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void saveStore();
+                  }
+                  if (event.key === "Escape") {
+                    event.stopPropagation();
+                    setNewStore(null);
+                  }
+                }}
+              />
+              <button type="button" className="chip" aria-pressed="true" onClick={saveStore}>
+                Save
+              </button>
+            </span>
+          )}
         </div>
         <p className="error" role="alert">
           {error}

@@ -644,3 +644,27 @@ label.setting { cursor: pointer; }
   .gate { background: var(--hh-bg-canvas); }
   .shopping > .heading .summary { font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
 }
+
+/* Shop: fold a store, cross out what's in the cart, add a store while adding an item. */
+.store > h2 { display: block; padding: 0; }
+.store > h2 button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 4px; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
+.store > h2 button > span { display: inline-flex; align-items: center; gap: 6px; }
+.store > h2 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: rotate var(--hh-duration-base) var(--hh-ease-smooth); }
+.store.shut > h2 svg { rotate: -90deg; }
+.store.shut .store-items { display: none; }
+.store.shut > h2 { margin-bottom: 0; }
+.item .name { background: linear-gradient(currentColor, currentColor) no-repeat 0 58% / 0% 1.5px; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-size var(--hh-duration-base) var(--hh-ease-smooth), color var(--hh-duration-base) ease-out; }
+.item.struck .name { background-size: 100% 1.5px; }
+.item.struck > button { color: var(--hh-text-secondary); }
+.add-chip::before { content: "+"; margin-right: 6px; font-weight: 400; }
+.new-store { display: inline-flex; align-items: center; gap: 8px; }
+.new-store .input { width: 180px; min-height: 48px; }
+.item-stores { margin-top: 4px; }
+.popover .label { display: block; margin: 16px 0 8px; font-size: 15px; font-weight: 600; }
+@media (min-width: 600px) {
+  .store > h2 button { min-height: 56px; }
+  .new-store .input { min-height: 56px; width: 220px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .item .name { transition: color var(--hh-duration-fast) ease-out; }
+}

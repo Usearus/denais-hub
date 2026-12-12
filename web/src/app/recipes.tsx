@@ -9,6 +9,7 @@ import { CATEGORIES, type Recipe, type Store, STORE_COLORS } from "@/lib/types";
 import { Back } from "./rail";
 import { Empty, Placeholder } from "./states";
 import { RecipeForm } from "./recipe-form";
+import { type Protein, PROTEINS, proteins } from "@/lib/protein";
 
 // Kept between visits, so the library opens right away.
 let known: Recipe[] | null = null;
@@ -113,9 +114,10 @@ function Library({ recipes, search, category, scroll, onSearch, onCategory }: Li
   }, [scroll]);
 
   const query = search.trim().toLowerCase();
+  const kinds = new Map(recipes?.map((r) => [r.id, proteins(r)]));
   const found = recipes?.filter(
     (r) =>
-      (!category || r.category === category) &&
+      (!category || kinds.get(r.id)?.includes(category as Protein)) &&
       (r.name.toLowerCase().includes(query) || r.ingredients.some((l) => l.name.toLowerCase().includes(query))),
   );
 
@@ -139,7 +141,9 @@ function Library({ recipes, search, category, scroll, onSearch, onCategory }: Li
         onChange={(event) => onSearch(event.target.value)}
       />
       <div className="chips on-canvas one-line">
-        {Object.entries({ "": "All", ...CATEGORIES }).map(([key, name]) => (
+        {Object.entries({ "": "All", ...PROTEINS })
+          .filter(([key]) => !key || !recipes || [...kinds.values()].some((k) => k.includes(key as Protein)))
+          .map(([key, name]) => (
           <button key={key} className="chip" aria-pressed={key === category} onClick={() => onCategory(key)}>
             {name}
           </button>

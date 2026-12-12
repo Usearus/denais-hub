@@ -10,7 +10,7 @@ import { ApiError, api, serverBuild } from "@/lib/api";
 import { dayOf } from "@/lib/days";
 import { appIconUrl, getLauncher, listApps, type LauncherApp } from "@/lib/launcher";
 import { goTo, readCreate, readRecipe, readTab } from "@/lib/nav";
-import type { FullState, HubState, Item, Store } from "@/lib/types";
+import { type FullState, type HubState, type Item, type Store, STORE_COLORS } from "@/lib/types";
 import { CreateList, type FromPlan } from "./create-list";
 import { Account, AddItem } from "./dialogs";
 import { Icon, type SaveMeal, TodayMeals } from "./meals";
@@ -265,6 +265,18 @@ function Screen({ screen, onScreen, state, offline, waiting, change, refresh, on
       items: s.items.map((i) => (i.id === item.id ? { ...i, quantity } : i)),
     }));
 
+  const setStore = (item: Item, storeId: string) =>
+    save("item-store", { id: item.id, storeId }, (s) => ({
+      ...s,
+      items: s.items.map((i) => (i.id === item.id ? { ...i, storeId } : i)),
+    }));
+
+  /** A new store from the Add item sheet, in the first color not taken yet. */
+  const addStore = (name: string) => {
+    const color = STORE_COLORS.find((c) => !stores.some((s) => s.color === c)) ?? STORE_COLORS[stores.length % STORE_COLORS.length];
+    return save("save-store", { name: name.trim(), color }, (s) => s);
+  };
+
   async function addFromPlan(list: FromPlan) {
     const saved = await save("add-from-plan", list, (s) => s);
     if (!saved) return false;
@@ -348,7 +360,7 @@ function Screen({ screen, onScreen, state, offline, waiting, change, refresh, on
           </button>
         </Toast>
       )}
-      {dialog === "item" && <AddItem stores={stores} onAdd={addItem} onClose={close} />}
+      {dialog === "item" && <AddItem stores={stores} onAdd={addItem} onNewStore={addStore} onClose={close} />}
       {dialog === "account" && profile && <Account profile={profile} onDone={refresh} onClose={close} />}
       {added > 0 && (
         <Toast kind="success">
@@ -370,6 +382,7 @@ function Screen({ screen, onScreen, state, offline, waiting, change, refresh, on
           kind={kind}
           onCheck={toggle}
           onQuantity={setQuantity}
+          onStore={setStore}
           onClear={clearChecked}
           onAdd={() => setDialog("item")}
           onFromPlan={() => (window.location.hash = "shopping/create")}
