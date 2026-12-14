@@ -262,7 +262,6 @@ function Detail({ recipe }: { recipe: Recipe }) {
           <h2>Ingredients</h2>
           {recipe.ingredients.map((line, n) => (
               <div key={n}>
-                <SectionName of={recipe.ingredients} at={n} />
                 <div className="line">
                   <div>
                     <strong>{line.name}</strong>
@@ -281,7 +280,6 @@ function Detail({ recipe }: { recipe: Recipe }) {
           <h2>Steps</h2>
           {recipe.steps.map((step, n) => (
             <div key={n}>
-              <SectionName of={recipe.steps} at={n} />
               <div className="step">
                 <i>{n + 1}</i>
                 <p>{step.text}</p>
@@ -301,9 +299,5 @@ function Detail({ recipe }: { recipe: Recipe }) {
   );
 }
 
-/** A heading like "Sauce", where a new section starts. */
-export function SectionName({ of, at }: { of: { section?: string | null }[]; at: number }) {
-  const { section } = of[at];
-  return section && section !== of[at - 1]?.section ? <h3>{section}</h3> : null;
-}
+
 

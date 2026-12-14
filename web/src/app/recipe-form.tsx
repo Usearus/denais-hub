@@ -12,7 +12,7 @@ import { IngredientForm, useIngredients } from "./ingredients";
 import { Back } from "./rail";
 import { AddPhoto, type NewPhoto } from "./recipe-photo";
 import { EditLine, GrowingText, type Line } from "./recipe-rows";
-import { Photo, SectionName } from "./recipes";
+import { Photo } from "./recipes";
 import { saveError } from "./stores";
 
 type Draft = {
@@ -28,15 +28,15 @@ type Draft = {
 let keys = 0;
 const newKey = () => ++keys;
 
-const newStep = (section: string | null) => ({ key: newKey(), section, text: "" });
+const newStep = () => ({ key: newKey(), section: null, text: "" });
 
-const newLine = (section: string | null): Line => ({
+const newLine = (): Line => ({
   key: newKey(),
   amount: "",
   ingredientId: null,
   name: "",
   storeId: null,
-  section,
+  section: null,
   quantity: null,
   quantityMax: null,
   unit: null,
@@ -50,8 +50,8 @@ const toDraft = (recipe: Recipe | null): Draft => ({
   servings: recipe?.servings ? String(recipe.servings) : "",
   protein: recipe?.protein ?? "",
   notes: recipe?.notes ?? "",
-  lines: recipe?.ingredients.map((l) => ({ ...l, key: newKey(), amount: formatQuantity(l) })) ?? [newLine(null)],
-  steps: recipe?.steps.length ? recipe.steps.map((s) => ({ ...s, key: newKey() })) : [newStep(null)],
+  lines: recipe?.ingredients.map((l) => ({ ...l, key: newKey(), amount: formatQuantity(l) })) ?? [newLine()],
+  steps: recipe?.steps.length ? recipe.steps.map((s) => ({ ...s, key: newKey() })) : [newStep()],
 });
 
 /** Typed-in work survives a trip to another screen; Discard and Save clear it. */
@@ -92,7 +92,7 @@ export function RecipeForm({ recipe, stores, kind, onSaved }: RecipeFormProps) {
   }, []);
 
   function addStep() {
-    const step = newStep(draft.steps.at(-1)?.section ?? null);
+    const step = newStep();
     setGrabStep(step.key);
     update({ steps: [...draft.steps, step] });
   }
@@ -241,7 +241,6 @@ export function RecipeForm({ recipe, stores, kind, onSaved }: RecipeFormProps) {
         </div>
         {draft.lines.map((line, n) => (
           <div key={line.key}>
-            <SectionName of={draft.lines} at={n} />
             <EditLine
               line={line}
               bad={line.key === badLine}
@@ -254,7 +253,7 @@ export function RecipeForm({ recipe, stores, kind, onSaved }: RecipeFormProps) {
             />
           </div>
         ))}
-        <button className="button" onClick={() => update({ lines: [...draft.lines, newLine(draft.lines.at(-1)?.section ?? null)] })}>
+        <button className="button" onClick={() => update({ lines: [...draft.lines, newLine()] })}>
           Add ingredient
         </button>
       </section>
@@ -263,7 +262,6 @@ export function RecipeForm({ recipe, stores, kind, onSaved }: RecipeFormProps) {
         <h2>Steps</h2>
         {draft.steps.map((step, n) => (
           <div key={step.key}>
-            <SectionName of={draft.steps} at={n} />
             <div className="edit-step">
               <GrowingText
                 grab={step.key === grabStep}
