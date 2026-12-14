@@ -67,7 +67,7 @@ export function Recipes({ id, edit, stores, kind }: RecipesProps) {
   if (id === "new" || (recipe && edit)) {
     screen = <RecipeForm key={id} recipe={recipe ?? null} stores={stores} kind={kind} onSaved={show} />;
   } else if (recipe) {
-    screen = <Detail key={id} recipe={recipe} stores={stores} />;
+    screen = <Detail key={id} recipe={recipe} />;
   } else if (id) {
     screen = (
       <header className="apps-header">
@@ -231,7 +231,7 @@ function useKeepAwake() {
   }, []);
 }
 
-function Detail({ recipe, stores }: { recipe: Recipe; stores: Store[] }) {
+function Detail({ recipe }: { recipe: Recipe }) {
   useKeepAwake();
   useLayoutEffect(() => {
     window.scrollTo(0, 0); // newer browsers return a promise, so no shorthand
@@ -260,9 +260,7 @@ function Detail({ recipe, stores }: { recipe: Recipe; stores: Store[] }) {
       <div className="recipe-columns">
         <section className="card">
           <h2>Ingredients</h2>
-          {recipe.ingredients.map((line, n) => {
-            const store = stores.find((s) => s.id === line.storeId);
-            return (
+          {recipe.ingredients.map((line, n) => (
               <div key={n}>
                 <SectionName of={recipe.ingredients} at={n} />
                 <div className="line">
@@ -271,14 +269,12 @@ function Detail({ recipe, stores }: { recipe: Recipe; stores: Store[] }) {
                     {(line.note || line.optional) && (
                       <span className="note">{[line.note, line.optional && "optional"].filter(Boolean).join(", ")}</span>
                     )}
-                    {store && <span style={{ color: `var(--hh-tint-${store.color}-text)` }}>{store.name}</span>}
                   </div>
                   {/* Without an ingredient, the name already says how much: "1/2 cup water". */}
                   {line.ingredientId && <span>{formatAmount(line)}</span>}
                 </div>
               </div>
-            );
-          })}
+          ))}
           {!recipe.ingredients.length && <Empty text="No ingredients yet" action="Add ingredients" onClick={edit} />}
         </section>
         <section className="card">

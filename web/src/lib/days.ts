@@ -12,8 +12,8 @@ export function addDays(day: string, count: number) {
   return dayOf(date);
 }
 
-/** The Monday of that week. */
-export const weekStart = (day: string) => addDays(day, -((at(day).getDay() + 6) % 7));
+/** The Sunday that starts that week. */
+export const weekStart = (day: string) => addDays(day, -at(day).getDay());
 
 /** The 1st of that month, or of the one `later` months after it. */
 export function monthStart(day: string, later = 0) {

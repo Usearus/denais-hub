@@ -66,9 +66,9 @@ mark { border-radius: 4px; background: var(--hh-tint-butter-fill); color: inheri
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; }
 .setting + .setting { border-top: 1px solid var(--hh-border-subtle); }
 .setting h2 { font: 600 26px/32px var(--display); }
-.settings .card + .card { margin-top: 24px; }
-.settings .setting:first-child { padding-top: 0; }
-.settings .setting:last-child { padding-bottom: 0; }
+/* Settings read as one list, with a line between every setting. */
+.settings .card + .card { border-top: 1px solid var(--hh-border-subtle); }
+.settings .setting { min-height: 72px; }
 .page-row { width: 100%; min-height: 72px; text-align: left; }
 .page-row h2 { flex: 1; }
 .store-list { display: flex; flex-direction: column; }

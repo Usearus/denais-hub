@@ -11,7 +11,7 @@ import { Sheet } from "./dialogs";
 import { IngredientForm, useIngredients } from "./ingredients";
 import { Back } from "./rail";
 import { AddPhoto, type NewPhoto } from "./recipe-photo";
-import { EditLine, GrowingText, type Line, NextStep } from "./recipe-rows";
+import { EditLine, GrowingText, type Line } from "./recipe-rows";
 import { Photo, SectionName } from "./recipes";
 import { saveError } from "./stores";
 
@@ -27,6 +27,8 @@ type Draft = {
 
 let keys = 0;
 const newKey = () => ++keys;
+
+const newStep = (section: string | null) => ({ key: newKey(), section, text: "" });
 
 const newLine = (section: string | null): Line => ({
   key: newKey(),
@@ -49,7 +51,7 @@ const toDraft = (recipe: Recipe | null): Draft => ({
   protein: recipe?.protein ?? "",
   notes: recipe?.notes ?? "",
   lines: recipe?.ingredients.map((l) => ({ ...l, key: newKey(), amount: formatQuantity(l) })) ?? [newLine(null)],
-  steps: recipe?.steps.map((s) => ({ ...s, key: newKey() })) ?? [],
+  steps: recipe?.steps.length ? recipe.steps.map((s) => ({ ...s, key: newKey() })) : [newStep(null)],
 });
 
 /** Typed-in work survives a trip to another screen; Discard and Save clear it. */
@@ -81,11 +83,19 @@ export function RecipeForm({ recipe, stores, kind, onSaved }: RecipeFormProps) {
   const [error, setError] = useState("");
   const [badLine, setBadLine] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The step just added, which takes the cursor. */
+  const [grabStep, setGrabStep] = useState<number | null>(null);
   const uploaded = useRef<{ photo: NewPhoto; path: string } | null>(null);
 
   useLayoutEffect(() => {
     window.scrollTo(0, 0); // newer browsers return a promise, so no shorthand
   }, []);
+
+  function addStep() {
+    const step = newStep(draft.steps.at(-1)?.section ?? null);
+    setGrabStep(step.key);
+    update({ steps: [...draft.steps, step] });
+  }
 
   function update(change: Partial<Draft>) {
     const next = { ...draft, ...change };
@@ -256,7 +266,9 @@ export function RecipeForm({ recipe, stores, kind, onSaved }: RecipeFormProps) {
             <SectionName of={draft.steps} at={n} />
             <div className="edit-step">
               <GrowingText
+                grab={step.key === grabStep}
                 aria-label={`Step ${n + 1}`}
+                placeholder={`Step ${n + 1}`}
                 value={step.text}
                 onChange={(e) => update({ steps: draft.steps.map((s) => (s.key === step.key ? { ...s, text: e.target.value } : s)) })}
               />
@@ -270,11 +282,9 @@ export function RecipeForm({ recipe, stores, kind, onSaved }: RecipeFormProps) {
             </div>
           </div>
         ))}
-        <NextStep
-          key={draft.steps.length}
-          number={draft.steps.length + 1}
-          onAdd={(text) => update({ steps: [...draft.steps, { key: newKey(), section: draft.steps.at(-1)?.section ?? null, text }] })}
-        />
+        <button className="button" onClick={addStep}>
+          Add step
+        </button>
       </section>
 
       <section className="card edit-card">

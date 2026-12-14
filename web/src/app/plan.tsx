@@ -94,8 +94,8 @@ export function Plan({ today, version, kind, view, notice, saveMeal, onView }: P
     else addMeal(save, to, item);
   });
 
-  const monday = weekStart(day);
-  const week = Array.from({ length: 7 }, (_, n) => addDays(monday, n));
+  const first = weekStart(day);
+  const week = Array.from({ length: 7 }, (_, n) => addDays(first, n));
   const short = (date: string) => formatDay(date, { month: "short", day: "numeric" });
 
   function step(by: number) {
@@ -195,7 +195,7 @@ export function Plan({ today, version, kind, view, notice, saveMeal, onView }: P
             ])}
           </div>
         )}
-        {!month && <Ideas monday={monday} bind={bind} onRecipe={openRecipe} />}
+        {!month && <Ideas first={first} bind={bind} onRecipe={openRecipe} />}
         {drag && dragged && (
           <div className="ghost" style={{ left: drag.x, top: drag.y }} aria-hidden>
             {"custom" in dragged ? <MealPhoto meal={dragged} /> : <Photo name={dragged.name} src={photoSrc(dragged.photoPath, dragged.photoUrl)} />}
@@ -295,12 +295,12 @@ function Month({ day, today, meals, onDay }: MonthProps) {
   );
 }
 
-type IdeasProps = { monday: string; bind: (recipe: Recipe) => object; onRecipe: (id: string) => void };
+type IdeasProps = { first: string; bind: (recipe: Recipe) => object; onRecipe: (id: string) => void };
 
 /** Mains to drag into the week, in a different order each week. */
-function Ideas({ monday, bind, onRecipe }: IdeasProps) {
+function Ideas({ first, bind, onRecipe }: IdeasProps) {
   const { recipes } = useRecipes();
-  const shuffle = ({ id }: Recipe) => [...(monday + id)].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 1_000_003, 7);
+  const shuffle = ({ id }: Recipe) => [...(first + id)].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 1_000_003, 7);
   // Dishes built around a meat or fish; sides, drinks and desserts are mostly meatless.
   const mains = recipes?.filter((r) => r.protein !== "meatless" && r.protein !== "powder").sort((a, b) => shuffle(a) - shuffle(b));
 
@@ -308,7 +308,7 @@ function Ideas({ monday, bind, onRecipe }: IdeasProps) {
     <section className="card ideas">
       <h2>Recipes</h2>
       <div>
-        <div className="strip" key={monday}>
+        <div className="strip" key={first}>
           {mains?.map((recipe) => (
             <button key={recipe.id} onClick={() => onRecipe(recipe.id)} {...bind(recipe)}>
               <Photo name={recipe.name} src={photoSrc(recipe.photoPath, recipe.photoUrl)} />

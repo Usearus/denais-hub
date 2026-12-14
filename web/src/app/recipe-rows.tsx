@@ -112,8 +112,18 @@ export function EditLine({ line, bad, stores, ingredients, onChange, onChoose, o
   );
 }
 
-export function GrowingText(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+type GrowingTextProps = TextareaHTMLAttributes<HTMLTextAreaElement> & { /** Takes the cursor on appearing, at the end of its text. */ grab?: boolean };
+
+export function GrowingText({ grab, ...props }: GrowingTextProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!grab || !box) return;
+    box.focus({ preventScroll: true });
+    box.setSelectionRange(box.value.length, box.value.length);
+    // Only when it first appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useLayoutEffect(() => {
     const box = ref.current;
     if (!box) return;
@@ -123,16 +133,4 @@ export function GrowingText(props: TextareaHTMLAttributes<HTMLTextAreaElement>) 
   return <textarea ref={ref} className="input" rows={1} maxLength={5000} {...props} />;
 }
 
-/** Becomes a real step when you leave it, and a new empty one appears. */
-export function NextStep({ number, onAdd }: { number: number; onAdd: (text: string) => void }) {
-  const [text, setText] = useState("");
-  return (
-    <GrowingText
-      aria-label={`Step ${number}`}
-      placeholder={`Add step ${number}`}
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={() => text.trim() && onAdd(text)}
-    />
-  );
-}
+

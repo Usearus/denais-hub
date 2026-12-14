@@ -85,11 +85,11 @@ export function CreateList({ review, today, version, kind, stores, notice, onAdd
     };
   }, [today, version]);
 
-  const monday = weekStart(today);
+  const first = weekStart(today);
   const ranges: Record<Pick, Range> = {
-    week: [today, addDays(monday, 6)], // days already past don't need shopping
+    week: [today, addDays(first, 6)], // days already past don't need shopping
     seven: [today, addDays(today, 6)],
-    next: [addDays(monday, 7), addDays(monday, 13)],
+    next: [addDays(first, 7), addDays(first, 13)],
     custom,
   };
   const [from, to] = ranges[pick];
