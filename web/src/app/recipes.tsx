@@ -275,9 +275,7 @@ export function RecipeBody({ recipe, onEdit }: { recipe: Recipe; onEdit?: () => 
                 <div className="line">
                   <div>
                     <strong>{line.name}</strong>
-                    {(line.note || line.optional) && (
-                      <span className="note">{[line.note, line.optional && "optional"].filter(Boolean).join(", ")}</span>
-                    )}
+                    {line.optional && <span className="note">optional</span>}
                   </div>
                   {/* Without an ingredient, the name already says how much: "1/2 cup water". */}
                   {line.ingredientId && <span>{formatAmount(line)}</span>}

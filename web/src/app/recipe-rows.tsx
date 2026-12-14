@@ -85,7 +85,7 @@ export function EditLine({ line, bad, stores, ingredients, onChange, onChoose, o
         autoComplete="off"
         onFocus={() => setTyping(true)}
         onBlur={() => setTyping(false)}
-        // A note like "minced" belongs to the ingredient it was written for.
+        // A new name drops what came with the old one.
         onChange={(e) => onChange({ name: e.target.value, ingredientId: null, storeId: null, text: null, note: null })}
       />
       <span className="line-store" style={{ color: store && `var(--hh-tint-${store.color}-text)` }}>

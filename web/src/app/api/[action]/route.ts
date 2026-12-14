@@ -93,7 +93,7 @@ function recipe(body: Body) {
       quantity: optional(l.quantity, amount),
       quantityMax: optional(l.quantityMax, amount),
       unit: optional(l.unit, (v) => text(v, 20)),
-      note: optional(l.note, (v) => text(v, 500)),
+      note: null, // ingredients no longer carry notes like "minced"
       optional: flag(l.optional),
       text: optional(l.text, (v) => text(v, 500)),
     })),
