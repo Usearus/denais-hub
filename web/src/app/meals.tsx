@@ -234,6 +234,7 @@ function AddMeal({ place, save, onClose }: FormProps) {
   const { recipes } = useRecipes();
   const [ingredients] = useIngredients();
   const [mode, setMode] = useState<Mode>("meal");
+  const [chosen, setChosen] = useState<Recipe | null>(null);
   const [viewing, setViewing] = useState<Recipe | null>(null);
   const [picked, setPicked] = useState<Ingredient | null>(null);
   const [quantity, setQuantity] = useState(1);
@@ -255,7 +256,7 @@ function AddMeal({ place, save, onClose }: FormProps) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (mode === "meal") return;
+    if (mode === "meal") return chosen && add(chosen);
     // Named by its note, like "Chipotle" or "Lasagna".
     add({ kind: mode, name: note.trim() || MODES[mode] });
   }
@@ -346,12 +347,19 @@ function AddMeal({ place, save, onClose }: FormProps) {
             <div className="pick-recipe">
               {!found && <Placeholder kind="tile" count={4} />}
               {found?.map((r) => (
-                <button key={r.id} type="button" onClick={() => setViewing(r)}>
-                  <Photo name={r.name} src={photoSrc(r.photoPath, r.photoUrl)} />
-                  <strong>
-                    <Highlight text={r.name} query={query} />
-                  </strong>
-                </button>
+                <div key={r.id} className={chosen?.id === r.id ? "pick chosen" : "pick"}>
+                  <button type="button" className="choose" aria-pressed={chosen?.id === r.id} onClick={() => setChosen(r)}>
+                    <Photo name={r.name} src={photoSrc(r.photoPath, r.photoUrl)} />
+                    <strong>
+                      <Highlight text={r.name} query={query} />
+                    </strong>
+                  </button>
+                  {chosen?.id === r.id && (
+                    <button type="button" className="link details" onClick={() => setViewing(r)}>
+                      View details
+                    </button>
+                  )}
+                </div>
               ))}
               {found?.length === 0 && !loose.length && <Empty text="No recipes match" />}
             </div>
@@ -375,7 +383,9 @@ function AddMeal({ place, save, onClose }: FormProps) {
           <button type="button" className="button" onClick={onClose}>
             Cancel
           </button>
-          {mode !== "meal" && <button className="button primary">Add to plan</button>}
+          <button className="button primary" disabled={mode === "meal" && !chosen}>
+            Add to plan
+          </button>
         </div>
       </form>
     </Sheet>
