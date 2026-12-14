@@ -41,13 +41,20 @@ export type Protein = keyof typeof PROTEINS;
 export const SLOTS = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" };
 export type Slot = keyof typeof SLOTS;
 /** One dish. With no recipeId there is nothing to open: "Eating out" (custom), or a deleted recipe. */
+export const MEAL_KINDS = ["recipe", "eat_out", "frozen", "ingredient"] as const;
+export type MealKind = (typeof MEAL_KINDS)[number];
 export type Meal = {
   id: string;
   date: string;
   slot: Slot;
   recipeId: string | null;
   name: string;
+  /** Without a recipe: eating out, a frozen meal, or one ingredient like "2 Eggs". */
   custom: boolean;
+  kind: MealKind;
+  ingredientId: string | null;
+  quantity: number | null;
+  unit: string | null;
   /** Its ingredients have been put on the shopping list. */
   added: boolean;
   photoPath: string | null;

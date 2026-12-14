@@ -257,6 +257,16 @@ function Detail({ recipe }: { recipe: Recipe }) {
       <div className="recipe-top">
         <Photo name={recipe.name} src={photoSrc(recipe.photoPath, recipe.photoUrl)} />
       </div>
+      <RecipeBody recipe={recipe} onEdit={edit} />
+    </>
+  );
+}
+
+/** Ingredients, steps and notes, on the recipe page and when planning a meal. */
+export function RecipeBody({ recipe, onEdit }: { recipe: Recipe; onEdit?: () => void }) {
+  const empty = (text: string, action: string) => (onEdit ? <Empty text={text} action={action} onClick={onEdit} /> : <Empty text={text} />);
+  return (
+    <>
       <div className="recipe-columns">
         <section className="card">
           <h2>Ingredients</h2>
@@ -274,7 +284,7 @@ function Detail({ recipe }: { recipe: Recipe }) {
                 </div>
               </div>
           ))}
-          {!recipe.ingredients.length && <Empty text="No ingredients yet" action="Add ingredients" onClick={edit} />}
+          {!recipe.ingredients.length && empty("No ingredients yet", "Add ingredients")}
         </section>
         <section className="card">
           <h2>Steps</h2>
@@ -286,7 +296,7 @@ function Detail({ recipe }: { recipe: Recipe }) {
               </div>
             </div>
           ))}
-          {!recipe.steps.length && <Empty text="No steps yet" action="Add steps" onClick={edit} />}
+          {!recipe.steps.length && empty("No steps yet", "Add steps")}
         </section>
       </div>
       {recipe.notes && (

@@ -1,12 +1,14 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import { formatAmount } from "@/lib/amounts";
 import { longDay } from "@/lib/days";
 import { haptic } from "@/lib/haptics";
 import { photoSrc } from "@/lib/photos";
-import { type Meal, type Recipe, type Slot, SLOTS } from "@/lib/types";
-import { Sheet } from "./dialogs";
-import { Highlight, Photo, useRecipes } from "./recipes";
+import { type Ingredient, type Meal, type Recipe, type Slot, SLOTS } from "@/lib/types";
+import { Sheet, Stepper } from "./dialogs";
+import { useIngredients } from "./ingredients";
+import { Highlight, Photo, RecipeBody, useRecipes } from "./recipes";
 import { Empty, Placeholder } from "./states";
 
 export const SLOT_NAMES = Object.keys(SLOTS) as Slot[];
@@ -19,13 +21,24 @@ export type Place = { date: string; slot: Slot };
 export const mealsAt = (meals: Meal[], { date, slot }: Place) => meals.filter((m) => m.date === date && m.slot === slot);
 export const names = (dishes: Meal[]) => dishes.map((m) => m.name).join(", ");
 
-export function addMeal(save: SaveMeal, { date, slot }: Place, dish: Recipe | string) {
+/** A recipe, eating out or a frozen meal named by its note, or one ingredient and how much. */
+export type Dish = Recipe | { kind: "eat_out" | "frozen"; name: string } | { kind: "ingredient"; ingredient: Ingredient; quantity: number };
+
+export function addMeal(save: SaveMeal, { date, slot }: Place, dish: Dish) {
   const id = crypto.randomUUID();
-  const meal: Meal =
-    typeof dish === "string"
-      ? { id, date, slot, recipeId: null, name: dish, custom: true, added: false, photoPath: null, photoUrl: null }
-      : { id, date, slot, recipeId: dish.id, name: dish.name, custom: false, added: false, photoPath: dish.photoPath, photoUrl: dish.photoUrl };
-  return save("add-meal", { id, date, slot, recipeId: meal.recipeId, title: meal.custom ? meal.name : null }, (meals) => [...meals, meal]);
+  const none = { recipeId: null, custom: true, ingredientId: null, quantity: null, unit: null, photoPath: null, photoUrl: null };
+  let meal: Meal;
+  if (!("kind" in dish)) {
+    meal = { ...none, id, date, slot, added: false, kind: "recipe", recipeId: dish.id, name: dish.name, custom: false, photoPath: dish.photoPath, photoUrl: dish.photoUrl };
+  } else if (dish.kind === "ingredient") {
+    const { ingredient, quantity } = dish;
+    const amount = formatAmount({ quantity, quantityMax: null, unit: ingredient.unit });
+    meal = { ...none, id, date, slot, added: false, kind: "ingredient", name: `${amount} ${ingredient.name}`, ingredientId: ingredient.id, quantity, unit: ingredient.unit };
+  } else {
+    meal = { ...none, id, date, slot, added: false, kind: dish.kind, name: dish.name };
+  }
+  const { recipeId, kind, ingredientId, quantity, unit } = meal;
+  return save("add-meal", { id, date, slot, recipeId, kind, title: meal.custom ? meal.name : null, ingredientId, quantity, unit }, (meals) => [...meals, meal]);
 }
 
 /** If the other meal is planned too, they trade places. */
@@ -43,6 +56,9 @@ export function moveMeal(save: SaveMeal, from: Place, to: Place) {
 export const PLUS = "M12 5v14M5 12h14";
 const CUTLERY = "M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-2.5 1.5-3.5 4.5-3.5 8 0 1.5 1 2.5 3.5 2.5";
 const EAT_OUT = "Eat out";
+const FROZEN = "Frozen meal";
+const SNOWFLAKE = "M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5";
+const BOWL = "M3 11h18a9 9 0 0 1-18 0zM9 7.5c0-2 1.5-3.5 3-3.5M14.5 8c.5-2 2-3 3.5-3";
 // Older plans also have these.
 const NO_RECIPE: Record<string, string> = {
   "Eating out": CUTLERY,
@@ -62,7 +78,7 @@ export function MealPhoto({ meal }: { meal: Meal }) {
   if (!meal.custom) return <Photo name={meal.name} src={photoSrc(meal.photoPath, meal.photoUrl)} />;
   return (
     <span className="photo no-recipe">
-      <Icon path={NO_RECIPE[meal.name] ?? CUTLERY} />
+      <Icon path={meal.kind === "frozen" ? SNOWFLAKE : meal.kind === "ingredient" ? BOWL : (NO_RECIPE[meal.name] ?? CUTLERY)} />
     </span>
   );
 }
@@ -210,10 +226,17 @@ function MoveMeal({ place, save, onClose }: FormProps) {
   );
 }
 
+type Mode = "meal" | "frozen" | "eat_out";
+const MODES: Record<Mode, string> = { meal: "Meal", frozen: FROZEN, eat_out: EAT_OUT };
+
+/** Tapping a recipe shows it before adding. Breakfast and lunch can also be one ingredient, like "2 Eggs". */
 function AddMeal({ place, save, onClose }: FormProps) {
   const { recipes } = useRecipes();
-  const [eatOut, setEatOut] = useState(false);
-  const [recipe, setRecipe] = useState<Recipe | null>(null);
+  const [ingredients] = useIngredients();
+  const [mode, setMode] = useState<Mode>("meal");
+  const [viewing, setViewing] = useState<Recipe | null>(null);
+  const [picked, setPicked] = useState<Ingredient | null>(null);
+  const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState("");
   const [search, setSearch] = useState("");
 
@@ -221,15 +244,66 @@ function AddMeal({ place, save, onClose }: FormProps) {
   const main = (r: Recipe) => Number(place.slot !== "breakfast" && r.protein !== "meatless" && r.protein !== "powder");
   const query = search.trim().toLowerCase();
   const found = recipes?.filter((r) => r.name.toLowerCase().includes(query)).sort((a, b) => main(b) - main(a));
-  const ready = eatOut || !!recipe;
+  const simple = place.slot !== "dinner" && query.length > 0;
+  const loose = simple ? (ingredients ?? []).filter((i) => i.name.toLowerCase().includes(query)).slice(0, 6) : [];
+
+  function add(dish: Dish) {
+    addMeal(save, place, dish);
+    haptic("confirm");
+    onClose();
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!ready) return;
-    // Eating out is named by its note, like "Chipotle".
-    addMeal(save, place, eatOut ? note.trim() || EAT_OUT : recipe!);
-    haptic("confirm");
-    onClose();
+    if (mode === "meal") return;
+    // Named by its note, like "Chipotle" or "Lasagna".
+    add({ kind: mode, name: note.trim() || MODES[mode] });
+  }
+
+  const back = (
+    <button type="button" className="button" onClick={() => (setViewing(null), setPicked(null))}>
+      Back
+    </button>
+  );
+
+  if (viewing) {
+    return (
+      <Sheet key="recipe" title={viewing.name} form typing={false} onClose={onClose}>
+        <div className="meal-recipe">
+          <p className="when">
+            {longDay(place.date)}
+            {viewing.servings && `, serves ${viewing.servings}`}
+          </p>
+          <Photo name={viewing.name} src={photoSrc(viewing.photoPath, viewing.photoUrl)} />
+          <RecipeBody recipe={viewing} />
+        </div>
+        <div className="actions">
+          {back}
+          <button className="button primary" onClick={() => add(viewing)}>
+            Add to plan
+          </button>
+        </div>
+      </Sheet>
+    );
+  }
+
+  if (picked) {
+    return (
+      <Sheet key="ingredient" title={picked.name} form typing={false} onClose={onClose}>
+        <p className="when">{longDay(place.date)}</p>
+        <span className="label">Amount</span>
+        <div className="amount-row">
+          <Stepper value={quantity} onChange={setQuantity} />
+          {picked.unit && <span>{formatAmount({ quantity, quantityMax: null, unit: picked.unit }).replace(/^\S+ /, "")}</span>}
+        </div>
+        <div className="actions">
+          {back}
+          <button className="button primary" onClick={() => add({ kind: "ingredient", ingredient: picked, quantity })}>
+            Add to plan
+          </button>
+        </div>
+      </Sheet>
+    );
   }
 
   return (
@@ -237,20 +311,20 @@ function AddMeal({ place, save, onClose }: FormProps) {
       <p className="when">{longDay(place.date)}</p>
       <form className="add-meal" onSubmit={submit}>
         <div className="switch">
-          {[false, true].map((value) => (
-            <button key={String(value)} type="button" aria-pressed={eatOut === value} onClick={() => {
-                if (eatOut !== value) haptic("tick");
-                setEatOut(value);
+          {(Object.keys(MODES) as Mode[]).map((value) => (
+            <button key={value} type="button" aria-pressed={mode === value} onClick={() => {
+                if (mode !== value) haptic("tick");
+                setMode(value);
               }}>
-              {value ? EAT_OUT : "Meal"}
+              {MODES[value]}
             </button>
           ))}
         </div>
-        {eatOut ? (
+        {mode !== "meal" ? (
           <>
-            <label htmlFor="eat-out-note">Note</label>
+            <label htmlFor="meal-note">Note</label>
             <input
-              id="eat-out-note"
+              id="meal-note"
               className="input"
               autoComplete="off"
               maxLength={100}
@@ -263,8 +337,8 @@ function AddMeal({ place, save, onClose }: FormProps) {
             <input
               type="search"
               className="input search"
-              aria-label="Search recipes"
-              placeholder="Search recipes"
+              aria-label={place.slot === "dinner" ? "Search recipes" : "Search recipes and ingredients"}
+              placeholder={place.slot === "dinner" ? "Search recipes" : "Recipes or ingredients"}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
@@ -272,29 +346,36 @@ function AddMeal({ place, save, onClose }: FormProps) {
             <div className="pick-recipe">
               {!found && <Placeholder kind="tile" count={4} />}
               {found?.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  aria-pressed={recipe?.id === r.id}
-                  onClick={() => setRecipe(r)}
-                >
+                <button key={r.id} type="button" onClick={() => setViewing(r)}>
                   <Photo name={r.name} src={photoSrc(r.photoPath, r.photoUrl)} />
                   <strong>
                     <Highlight text={r.name} query={query} />
                   </strong>
                 </button>
               ))}
-              {found?.length === 0 && <Empty text="No recipes match" />}
+              {found?.length === 0 && !loose.length && <Empty text="No recipes match" />}
             </div>
+            {loose.length > 0 && (
+              <>
+                <span className="label">Ingredients</span>
+                <ul className="again">
+                  {loose.map((i) => (
+                    <li key={i.id}>
+                      <button type="button" className="again-add" onClick={() => (setPicked(i), setQuantity(1))}>
+                        <Highlight text={i.name} query={query} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </>
         )}
         <div className="actions">
           <button type="button" className="button" onClick={onClose}>
             Cancel
           </button>
-          <button className="button primary" disabled={!ready}>
-            Add to plan
-          </button>
+          {mode !== "meal" && <button className="button primary">Add to plan</button>}
         </div>
       </form>
     </Sheet>

@@ -21,20 +21,30 @@ const PICKS: Record<Pick, string> = { week: "This week", seven: "Next 7 days", n
 type BuyItem = { ingredientId: string | null; name: string; storeId: string; quantity: number };
 export type FromPlan = { items: BuyItem[]; skippedIds: string[]; mealIds: string[] };
 
-/** A recipe and the meals it is planned for. Meals already on the list get a card of their own. */
-type Card = { key: string; recipe: Recipe; added: boolean; meals: Meal[]; ingredients: Ingredient[] };
+/**
+ * A recipe, or one ingredient planned as a meal, and the meals it is planned for. Meals already on
+ * the list get a card of their own. `count` is how many to buy: one a meal, or the planned amount.
+ */
+type Card = { key: string; name: string; photo: string | null; added: boolean; meals: Meal[]; count: number; ingredients: Ingredient[] };
 
 function buildCards(meals: Meal[], recipes: Recipe[], ingredients: Ingredient[]) {
   const cards = new Map<string, Card>();
   for (const meal of meals) {
     const recipe = recipes.find((r) => r.id === meal.recipeId);
-    if (!recipe) continue;
-    const key = `${recipe.id} ${meal.added}`;
+    const single = meal.kind === "ingredient" ? ingredients.find((i) => i.id === meal.ingredientId) : undefined;
+    if (!recipe && !single) continue;
+    const key = `${recipe?.id ?? single?.id} ${meal.added}`;
+    const adds = single ? Math.max(1, Math.ceil(meal.quantity ?? 1)) : 1;
     const card = cards.get(key);
-    if (card) card.meals.push(meal);
-    else {
+    if (card) {
+      card.meals.push(meal);
+      card.count += adds;
+    } else if (recipe) {
       const uses = new Set(recipe.ingredients.map((line) => line.ingredientId));
-      cards.set(key, { key, recipe, added: meal.added, meals: [meal], ingredients: ingredients.filter((i) => uses.has(i.id)) });
+      const photo = photoSrc(recipe.photoPath, recipe.photoUrl);
+      cards.set(key, { key, name: recipe.name, photo, added: meal.added, meals: [meal], count: adds, ingredients: ingredients.filter((i) => uses.has(i.id)) });
+    } else if (single) {
+      cards.set(key, { key, name: single.name, photo: null, added: meal.added, meals: [meal], count: adds, ingredients: [single] });
     }
   }
   return [...cards.values()];
@@ -103,13 +113,13 @@ export function CreateList({ review, today, version, kind, stores, notice, onAdd
   const mealCount = `${planned} ${planned === 1 ? "meal" : "meals"}`;
   const all = buildCards(inRange, recipes ?? [], loaded?.ingredients ?? []);
   const cards = all.filter((c) => c.ingredients.length);
-  const bare = [...new Set(all.filter((c) => !c.ingredients.length).map((c) => c.recipe.name))];
+  const bare = [...new Set(all.filter((c) => !c.ingredients.length).map((c) => c.name))];
   const ingredientCount = new Set(cards.flatMap((c) => c.ingredients.map((i) => i.id))).size;
   const ready = loaded && recipes;
 
   const line = (card: Card, ingredient: Ingredient) => {
     const key = `${card.key} ${ingredient.id}`;
-    const { on = !card.added && !ingredient.skipped, quantity = card.meals.length } = choices[key] ?? {};
+    const { on = !card.added && !ingredient.skipped, quantity = card.count } = choices[key] ?? {};
     return { key, on, quantity, storeId: storeIds[ingredient.id] ?? ingredient.storeId };
   };
   const choose = (key: string, choice: { on?: boolean; quantity?: number }) =>
@@ -263,9 +273,9 @@ export function CreateList({ review, today, version, kind, stores, notice, onAdd
               {column.cards.map((card) => (
                 <section key={card.key} className="card">
                   <header>
-                    <Photo name={card.recipe.name} src={photoSrc(card.recipe.photoPath, card.recipe.photoUrl)} />
+                    <Photo name={card.name} src={card.photo} />
                     <div>
-                      <h2>{card.recipe.name}</h2>
+                      <h2>{card.name}</h2>
                       <p>{card.meals.map(when).join(", ")}</p>
                     </div>
                   </header>

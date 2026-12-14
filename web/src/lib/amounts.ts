@@ -20,7 +20,7 @@ export function formatQuantity({ quantity, quantityMax }: Quantity): string {
 }
 
 /** "1½ cups", "3 cloves", or just "2" for counted things. */
-export function formatAmount(line: RecipeLine): string {
+export function formatAmount(line: Pick<RecipeLine, "quantity" | "quantityMax" | "unit">): string {
   const { unit } = line;
   const many = (line.quantityMax ?? line.quantity ?? 1) > 1;
   const word = unit && many ? (PLURALS[unit] ?? unit + (/(x|ch|sh)$/.test(unit) ? "es" : "s")) : unit;

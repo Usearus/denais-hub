@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { BUILD, COOKIE, DbError, getState, hash, newCode, newToken, photos, rpc } from "@/lib/db";
 import { fetchImage, MAX_IMAGE } from "@/lib/fetch-image";
-import { PROTEINS, SLOTS, STORE_COLORS } from "@/lib/types";
+import { MEAL_KINDS, PROTEINS, SLOTS, STORE_COLORS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -241,7 +241,20 @@ const actions: Record<string, (body: Body, p_token: string) => Promise<unknown>>
   "add-meal": async (body, p_token) => {
     const p_recipe_id = optional(body.recipeId, uuid);
     const p_title = p_recipe_id ? null : text(body.title, 100);
-    return rpc("add_meal", { p_token, p_id: uuid(body.id), p_date: day(body.date), p_slot: slot(body.slot), p_recipe_id, p_title });
+    const p_kind = p_recipe_id ? "recipe" : MEAL_KINDS.find((k) => k !== "recipe" && k === body.kind) ?? "eat_out";
+    const ingredient = p_kind === "ingredient";
+    return rpc("add_meal", {
+      p_token,
+      p_id: uuid(body.id),
+      p_date: day(body.date),
+      p_slot: slot(body.slot),
+      p_recipe_id,
+      p_title,
+      p_kind,
+      p_ingredient_id: ingredient ? uuid(body.ingredientId) : null,
+      p_quantity: ingredient ? amount(body.quantity) : null,
+      p_unit: ingredient ? optional(body.unit, (unit) => text(unit, 20)) : null,
+    });
   },
   "move-meal": async (body, p_token) =>
     rpc("move_meal", {

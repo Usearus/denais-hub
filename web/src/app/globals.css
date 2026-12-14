@@ -194,7 +194,7 @@ textarea.input { padding: 14px 16px; resize: none; overflow: hidden; line-height
 .dish button.name { color: var(--hh-text-link); }
 .actions.spaced { margin-top: 24px; }
 .add-meal .switch { margin: 0 0 16px; }
-.add-meal .switch button { flex: 1; }
+.add-meal .switch button { flex: 1 1 auto; min-width: 0; padding: 0 12px; white-space: nowrap; }
 .add-meal .switch + label { margin-top: 0; }
 .add-meal .actions { margin-top: 24px; }
 .pick-recipe { min-height: 200px; margin-top: 12px; }
@@ -696,3 +696,8 @@ label.setting { cursor: pointer; }
 @media (max-width: 599px) {
   .sheet { max-height: calc(100% - 12px); max-height: calc(100dvh - 12px); }
 }
+/* A recipe shown inside the Add meal sheet: one column, no cards. */
+.meal-recipe > .photo { width: 100%; aspect-ratio: 3 / 2; margin-bottom: 16px; border-radius: 20px; font-size: 96px; }
+.meal-recipe .recipe-columns { grid-template-columns: minmax(0, 1fr); }
+.sheet .meal-recipe .card { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.amount-row { display: flex; align-items: center; gap: 16px; font-weight: 600; }
