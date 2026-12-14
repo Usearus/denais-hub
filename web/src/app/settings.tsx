@@ -1,47 +1,74 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
 import { canVibrate, haptic, setVibration, vibrationOn } from "@/lib/haptics";
-import type { HubState, Store } from "@/lib/types";
+import type { HubState, Profile, Store } from "@/lib/types";
 import { getLauncher } from "@/lib/launcher";
 import { LATEST_LAUNCHER } from "@/lib/launcher-version";
 import { AddPhone } from "./dialogs";
 import type { Change } from "./hub";
 import { Ingredients, useIngredients } from "./ingredients";
-import { Icon } from "./meals";
 import { Back } from "./rail";
+import { Avatar } from "./sign-in";
 import { Stores } from "./stores";
 
-type SettingsProps = {
-  /** "stores", "ingredients", or the list of them. */
-  page?: string;
-  kind: "tablet" | "phone";
+type ManageProps = {
+  page: string;
   stores: Store[];
   offline: boolean;
   change: Change;
   onSaved: (state: HubState) => void;
 };
 
-export function Settings({ page, kind, stores, offline, change, onSaved }: SettingsProps) {
+/** Stores or Ingredients, reached from Shop's More menu. */
+export function Manage({ page, stores, offline, change, onSaved }: ManageProps) {
   const [ingredients, saveIngredient] = useIngredients();
-  const [addingPhone, setAddingPhone] = useState(false);
   const notice = offline && (
     <p className="offline" role="status">
       Can’t reach Home Hub
     </p>
   );
 
-  if (page) {
-    return (
-      <main className="screen settings">
-        {notice}
-        {page === "stores" ? (
-          <Stores stores={stores} ingredients={ingredients} change={change} onSaved={onSaved} />
-        ) : (
-          <Ingredients stores={stores} ingredients={ingredients} save={saveIngredient} />
-        )}
-      </main>
-    );
+  return (
+    <main className="screen settings">
+      {notice}
+      {page === "stores" ? (
+        <Stores stores={stores} ingredients={ingredients} change={change} onSaved={onSaved} />
+      ) : (
+        <Ingredients stores={stores} ingredients={ingredients} save={saveIngredient} />
+      )}
+    </main>
+  );
+}
+
+type SettingsProps = {
+  kind: "tablet" | "phone";
+  /** Whoever is signed in on this phone; the tablet has nobody. */
+  profile: Profile | null;
+  offline: boolean;
+  /** Reloads everything, which after signing out shows the sign-in screen. */
+  onSignedOut: () => Promise<void>;
+};
+
+/** You, then this device, then what only the tablet can do. Reached from the top of Today. */
+export function Settings({ kind, profile, offline, onSignedOut }: SettingsProps) {
+  const [addingPhone, setAddingPhone] = useState(false);
+  const [error, setError] = useState("");
+  const notice = offline && (
+    <p className="offline" role="status">
+      Can’t reach Home Hub
+    </p>
+  );
+
+  async function signOut() {
+    try {
+      await api("sign-out", {});
+      window.history.back();
+      await onSignedOut();
+    } catch {
+      setError("Can’t reach Home Hub");
+    }
   }
 
   return (
@@ -51,10 +78,24 @@ export function Settings({ page, kind, stores, offline, change, onSaved }: Setti
         <Back />
         <h1>Settings</h1>
       </header>
-      <section className="card">
-        <PageRow page="stores" name="Stores" count={stores.length} />
-        <PageRow page="ingredients" name="Ingredients" count={ingredients?.length} />
-      </section>
+      {profile && (
+        <section className="card">
+          <div className="setting you">
+            <span className="who">
+              <Avatar profile={profile} />
+              <h2>{profile.name}</h2>
+            </span>
+            <button className="button" onClick={signOut}>
+              Sign out
+            </button>
+          </div>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+        </section>
+      )}
       <Vibration />
       {/* Only the tablet may let a new phone in. */}
       {kind === "tablet" && (
@@ -95,16 +136,6 @@ function Vibration() {
         />
       </label>
     </section>
-  );
-}
-
-function PageRow({ page, name, count }: { page: string; name: string; count?: number }) {
-  return (
-    <button className="setting page-row" onClick={() => (window.location.hash = `settings/${page}`)}>
-      <h2>{name}</h2>
-      <span className="count">{count}</span>
-      <Icon path="M9.5 6l6 6-6 6" />
-    </button>
   );
 }
 

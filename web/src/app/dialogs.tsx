@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { useExitGhost } from "./motion";
 import { isUnassigned, storeName } from "@/lib/protein";
-import type { HubState, Ingredient, ItemSuggestion, Profile, Store } from "@/lib/types";
+import type { HubState, Ingredient, ItemSuggestion, Store } from "@/lib/types";
 
 type SheetProps = {
   title: string;
@@ -313,33 +313,6 @@ export function AddPhone({ onClose }: { onClose: () => void }) {
           {error}
         </p>
       </div>
-    </Sheet>
-  );
-}
-
-type AccountProps = { profile: Profile; onDone: () => Promise<void>; onClose: () => void };
-
-export function Account({ profile, onDone, onClose }: AccountProps) {
-  const [error, setError] = useState("");
-
-  async function signOut() {
-    try {
-      await api("sign-out", {});
-      onClose();
-      await onDone();
-    } catch {
-      setError("Can’t reach Home Hub");
-    }
-  }
-
-  return (
-    <Sheet title={profile.name} onClose={onClose}>
-      <p className="error" role="alert">
-        {error}
-      </p>
-      <button className="button primary" onClick={signOut}>
-        Sign out
-      </button>
     </Sheet>
   );
 }

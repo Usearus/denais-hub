@@ -224,6 +224,8 @@ const actions: Record<string, (body: Body, p_token: string) => Promise<unknown>>
     rpc("check_item", { p_token, p_item_id: uuid(body.id), p_checked: flag(body.checked) }),
   "clear-items": async (body, p_token) =>
     rpc("clear_items", { p_token, p_item_ids: uuids(body.ids, 1000), p_cleared: flag(body.cleared) }),
+  "remove-items": async (body, p_token) =>
+    rpc("remove_items", { p_token, p_item_ids: uuids(body.ids, 1000), p_removed: flag(body.removed) }),
   "save-store": async (body, p_token) =>
     rpc("save_store", { p_token, p_id: optional(body.id, uuid), p_name: text(body.name, 40), p_color: color(body.color) }),
   "order-stores": async (body, p_token) => rpc("order_stores", { p_token, p_store_ids: uuids(body.ids, 100) }),

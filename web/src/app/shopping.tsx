@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Empty } from "./states";
 import { isUnassigned, storeName } from "@/lib/protein";
 import type { Item, Store } from "@/lib/types";
@@ -14,6 +14,7 @@ type ShoppingProps = {
   onQuantity: (item: Item, quantity: number) => void;
   onStore: (item: Item, storeId: string) => void;
   onClear: () => void;
+  onDelete: (item: Item) => void;
   onAdd: () => void;
   onFromPlan: () => void;
 };
@@ -21,7 +22,15 @@ type ShoppingProps = {
 /** A card on the tablet's home screen, and a screen of its own. */
 const SHUT_KEY = "hh-shut-stores";
 
-export function Shopping({ items, stores, kind, onCheck, onQuantity, onStore, onClear, onAdd, onFromPlan }: ShoppingProps) {
+export function Shopping({ items, stores, kind, onCheck, onQuantity, onStore, onClear, onDelete, onAdd, onFromPlan }: ShoppingProps) {
+  /** The row swiped open to show its delete button; only one at a time. */
+  const [swiped, setSwiped] = useState("");
+  useEffect(() => {
+    if (!swiped) return;
+    const away = (event: Event) => !(event.target as Element).closest?.(".item.swiping") && setSwiped("");
+    document.addEventListener("pointerdown", away, true);
+    return () => document.removeEventListener("pointerdown", away, true);
+  }, [swiped]);
   // Folded stores stay folded on this device.
   const [shut, setShut] = useState<string[]>([]);
   useEffect(() => {
@@ -50,16 +59,31 @@ export function Shopping({ items, stores, kind, onCheck, onQuantity, onStore, on
       <div className="heading">
         <div>
           <h1>Shop</h1>
-          <p className="summary">
-            {left} left, {checked} checked
-          </p>
+          <div className="summary-row">
+            <p className="summary">
+              {left} left, {checked} checked
+            </p>
+            {checked > 0 && (
+              <button className="link" onClick={onClear}>
+                Clear checked
+              </button>
+            )}
+          </div>
         </div>
-        {checked > 0 && (
-          <button className="link" onClick={onClear}>
-            Clear checked
-          </button>
-        )}
-        <AddMenu onAdd={onAdd} onFromPlan={onFromPlan} />
+        <PopMenu
+          className="more-menu"
+          label={
+            <svg className="icon" viewBox="0 0 24 24" aria-hidden>
+              <path d="M5 12h.01M12 12h.01M19 12h.01" />
+            </svg>
+          }
+          name="More"
+          items={[
+            ["Stores", () => (window.location.hash = "shopping/stores")],
+            ["Ingredients", () => (window.location.hash = "shopping/ingredients")],
+          ]}
+        />
+        <PopMenu className="add-menu" label="Add" primary items={[["Add item", onAdd], ["Add from meal plan", onFromPlan]]} />
       </div>
       {items.length === 0 && <Empty text="Nothing on the list" action="Add item" onClick={onAdd} />}
       {ordered.map((store) => {
@@ -95,8 +119,14 @@ export function Shopping({ items, stores, kind, onCheck, onQuantity, onStore, on
                 faded={item.checked}
                 fresh={fresh(item.id)}
                 open={open === item.id}
+                swiped={swiped === item.id}
+                onSwipe={(on) => setSwiped(on ? item.id : "")}
+                onDelete={() => {
+                  setSwiped("");
+                  onDelete(item);
+                }}
                 onCheck={() => onCheck(item)}
-                onOpen={() => setOpen(item.id)}
+                onOpen={() => (swiped ? setSwiped("") : setOpen(item.id))}
               >
                 <Quantity
                   item={item}
@@ -116,8 +146,17 @@ export function Shopping({ items, stores, kind, onCheck, onQuantity, onStore, on
   );
 }
 
-/** One button with both ways to add. */
-function AddMenu({ onAdd, onFromPlan }: { onAdd: () => void; onFromPlan: () => void }) {
+type PopMenuProps = {
+  className: string;
+  label: ReactNode;
+  /** For a button showing only an icon. */
+  name?: string;
+  primary?: boolean;
+  items: [name: string, pick: () => void][];
+};
+
+/** A button that opens a short menu, like Add's two ways to add. */
+function PopMenu({ className, label, name, primary = false, items }: PopMenuProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -144,18 +183,23 @@ function AddMenu({ onAdd, onFromPlan }: { onAdd: () => void; onFromPlan: () => v
   };
 
   return (
-    <div ref={ref} className="add-menu">
-      <button className="button primary" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        Add
+    <div ref={ref} className={`pop-menu ${className}`}>
+      <button
+        className={name ? "arrow" : primary ? "button primary" : "button"}
+        aria-label={name}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {label}
       </button>
       {open && (
         <div className="menu" role="menu">
-          <button role="menuitem" onClick={pick(onAdd)}>
-            Add item
-          </button>
-          <button role="menuitem" onClick={pick(onFromPlan)}>
-            Add from meal plan
-          </button>
+          {items.map(([item, choice]) => (
+            <button key={item} role="menuitem" onClick={pick(choice)}>
+              {item}
+            </button>
+          ))}
         </div>
       )}
     </div>
@@ -174,16 +218,79 @@ type ItemRowProps = {
   /** Why it is unchecked. */
   note?: string;
   open: boolean;
+  /** Swiped left, showing the delete button. Rows without onDelete don't swipe. */
+  swiped?: boolean;
+  onSwipe?: (open: boolean) => void;
+  onDelete?: () => void;
   onCheck: () => void;
   onOpen: () => void;
   /** Shown while open. */
   children: ReactNode;
 };
 
+const REVEAL = 80; // the delete button's width
+type Swipe = { x: number; y: number; base: number; moving: boolean; at: number };
+
 /** The circle checks it; the name opens its options. */
-export function ItemRow({ name, quantity, checked, struck, faded, fresh, note, open, onCheck, onOpen, children }: ItemRowProps) {
+export function ItemRow(props: ItemRowProps) {
+  const { name, quantity, checked, struck, faded, fresh, note, open, swiped = false, onSwipe, onDelete, onCheck, onOpen, children } = props;
+  const swipe = useRef<Swipe | null>(null);
+  const [live, setLive] = useState<number | null>(null); // the offset while a finger is on it
+  const ate = useRef(false); // the tap that ends a swipe isn't a tap
+  const offset = live ?? (swiped ? -REVEAL : 0);
+
+  // Only a clearly sideways drag moves the row, so scrolling, checking and opening work as before.
+  const down = (event: PointerEvent) => {
+    if (!onDelete || (event.pointerType === "mouse" && event.button !== 0)) return;
+    swipe.current = { x: event.clientX, y: event.clientY, base: swiped ? -REVEAL : 0, moving: false, at: swiped ? -REVEAL : 0 };
+  };
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    const s = swipe.current;
+    if (!s) return;
+    const dx = event.clientX - s.x;
+    const dy = event.clientY - s.y;
+    if (!s.moving) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) swipe.current = null;
+      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      s.moving = true;
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId); // keeps the row moving past its edges
+      } catch {}
+    }
+    s.at = Math.min(0, Math.max(-REVEAL * 1.4, s.base + dx));
+    setLive(s.at);
+  };
+  const up = () => {
+    const s = swipe.current;
+    swipe.current = null;
+    if (!s?.moving) return;
+    ate.current = true;
+    setTimeout(() => (ate.current = false), 0);
+    setLive(null);
+    onSwipe?.(s.at < -REVEAL / 2);
+  };
+
   return (
-    <div className={`row item${faded ? " faded" : ""}${struck ? " struck" : ""}${open ? " open" : ""}${fresh ? " fresh" : ""}`}>
+    <div
+      className={`row item${faded ? " faded" : ""}${struck ? " struck" : ""}${open ? " open" : ""}${fresh ? " fresh" : ""}${offset ? " swiping" : ""}${live !== null ? " dragging" : ""}`}
+      style={{ "--swipe": `${offset}px` } as CSSProperties}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+      onClickCapture={(event) => {
+        if (!ate.current) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
+      {onDelete && offset < 0 && (
+        <button className="swipe-delete" aria-label={`Delete ${name}`} onClick={onDelete}>
+          <svg className="icon" viewBox="0 0 24 24" aria-hidden>
+            <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+          </svg>
+        </button>
+      )}
       <label>
         <input type="checkbox" aria-label={name} checked={checked} onChange={onCheck} />
       </label>

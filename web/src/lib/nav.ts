@@ -10,6 +10,11 @@ export function readTab(hash: string) {
   return { section, inside: !!rest || /^#(home:|settings|apps)/.test(hash) };
 }
 
+/** Stores and ingredients live under Shop: #shopping/stores. Older addresses had them in settings. */
+export function readManage(hash: string) {
+  return hash.match(/^#(?:shopping|settings)\/(stores|ingredients)$/)?.[1];
+}
+
 /** Creating a shopping list: #shopping/create or #plan/create. */
 export function readCreate(hash: string) {
   const match = hash.match(/^#(?:shopping|plan)\/create(\/review)?$/);

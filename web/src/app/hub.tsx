@@ -9,15 +9,15 @@ import { haptic } from "@/lib/haptics";
 import { ApiError, api, serverBuild } from "@/lib/api";
 import { dayOf } from "@/lib/days";
 import { appIconUrl, getLauncher, listApps, type LauncherApp } from "@/lib/launcher";
-import { goTo, readCreate, readRecipe, readTab } from "@/lib/nav";
+import { goTo, readCreate, readManage, readRecipe, readTab } from "@/lib/nav";
 import { type FullState, type HubState, type Item, type Store, STORE_COLORS } from "@/lib/types";
 import { CreateList, type FromPlan } from "./create-list";
-import { Account, AddItem } from "./dialogs";
+import { AddItem } from "./dialogs";
 import { Icon, type SaveMeal, TodayMeals } from "./meals";
 import { Plan, type PlanView } from "./plan";
 import { Back, Menu } from "./rail";
 import { Recipes } from "./recipes";
-import { Settings } from "./settings";
+import { Manage, Settings } from "./settings";
 import { Shopping } from "./shopping";
 import { Avatar, Pair, SignIn } from "./sign-in";
 
@@ -191,8 +191,10 @@ function Screen({ screen, onScreen, state, offline, waiting, change, refresh, on
   const [now, setNow] = useState<Date | null>(null);
   const [apps, setApps] = useState<LauncherApp[] | null>(null);
   const [planView, setPlanView] = useState<PlanView>({ day: null, month: false });
-  const [dialog, setDialog] = useState<"item" | "account" | null>(null);
+  const [dialog, setDialog] = useState<"item" | null>(null);
   const [cleared, setCleared] = useState<Item[]>([]);
+  /** The toast is for one item swiped away rather than checked items cleared. */
+  const [deleted, setDeleted] = useState(false);
   const [added, setAdded] = useState(0);
   const [failed, setFailed] = useState(false);
   const close = () => setDialog(null);
@@ -208,6 +210,8 @@ function Screen({ screen, onScreen, state, offline, waiting, change, refresh, on
     if (getLauncher()) setApps(listApps());
     const sync = () => {
       const { hash } = window.location;
+      // Stores and ingredients moved from settings to Shop.
+      if (hash.startsWith("#settings/") && readManage(hash)) return window.location.replace(`#shopping/${readManage(hash)}`);
       if (hash === "#apps" && getLauncher()) setApps(listApps());
       onScreen(hash);
       if (!hash.startsWith("#plan")) setPlanView({ day: null, month: false });
@@ -293,7 +297,23 @@ function Screen({ screen, onScreen, state, offline, waiting, change, refresh, on
       ...s,
       items: s.items.filter((i) => !ids.includes(i.id)),
     }));
-    if (saved) setCleared(gone);
+    if (saved) {
+      setDeleted(false);
+      setCleared(gone);
+    }
+  }
+
+  // Taken off the list like a cleared item, checked or not, so Undo brings it back as it was.
+  async function deleteItem(item: Item) {
+    haptic("tick");
+    const saved = await save("remove-items", { ids: [item.id], removed: true }, (s) => ({
+      ...s,
+      items: s.items.filter((i) => i.id !== item.id),
+    }));
+    if (saved) {
+      setDeleted(true);
+      setCleared([item]);
+    }
   }
 
   async function undo() {
@@ -301,7 +321,8 @@ function Screen({ screen, onScreen, state, offline, waiting, change, refresh, on
     setCleared([]);
     haptic("confirm");
     const ids = back.map((i) => i.id);
-    await save("clear-items", { ids, cleared: false }, (s) => ({ ...s, items: [...s.items, ...back] }));
+    const body = deleted ? { ids, removed: false } : { ids, cleared: false };
+    await save(deleted ? "remove-items" : "clear-items", body, (s) => ({ ...s, items: [...s.items, ...back] }));
   }
 
   const saveMeal: SaveMeal = (action, body, optimistic) =>
@@ -326,10 +347,10 @@ function Screen({ screen, onScreen, state, offline, waiting, change, refresh, on
     );
   }
 
-  const settings = screen.match(/^#settings(?:\/(stores|ingredients))?$/);
-  if (settings) {
-    return <Settings page={settings[1]} kind={kind} stores={stores} offline={offline} change={change} onSaved={onSaved} />;
-  }
+  const manage = readManage(screen);
+  if (manage) return <Manage page={manage} stores={stores} offline={offline} change={change} onSaved={onSaved} />;
+
+  if (screen === "#settings") return <Settings kind={kind} profile={profile} offline={offline} onSignedOut={refresh} />;
 
   if (screen === "#apps" && apps) {
     return (
@@ -354,14 +375,13 @@ function Screen({ screen, onScreen, state, offline, waiting, change, refresh, on
     <>
       {cleared.length > 0 && (
         <Toast>
-          {cleared.length} checked {cleared.length === 1 ? "item" : "items"} cleared
+          {deleted ? `${cleared[0].name} deleted` : `${cleared.length} checked ${cleared.length === 1 ? "item" : "items"} cleared`}
           <button className="link" onClick={undo}>
             Undo
           </button>
         </Toast>
       )}
       {dialog === "item" && <AddItem stores={stores} onAdd={addItem} onNewStore={addStore} onClose={close} />}
-      {dialog === "account" && profile && <Account profile={profile} onDone={refresh} onClose={close} />}
       {added > 0 && (
         <Toast kind="success">
           <Icon path="M5 12.5l4.5 4.5L19 7.5" />
@@ -384,6 +404,7 @@ function Screen({ screen, onScreen, state, offline, waiting, change, refresh, on
           onQuantity={setQuantity}
           onStore={setStore}
           onClear={clearChecked}
+          onDelete={deleteItem}
           onAdd={() => setDialog("item")}
           onFromPlan={() => (window.location.hash = "shopping/create")}
         />
@@ -400,14 +421,16 @@ function Screen({ screen, onScreen, state, offline, waiting, change, refresh, on
           <p>{now?.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
         </div>
         <div className="clock-actions">
-          {profile && (
-            <button className="account" aria-label={profile.name} onClick={() => setDialog("account")}>
+          {/* One way in: your avatar on a phone, the settings icon on the tablet. */}
+          {profile ? (
+            <button className="account" aria-label={`Settings for ${profile.name}`} onClick={() => (window.location.hash = "settings")}>
               <Avatar profile={profile} />
             </button>
+          ) : (
+            <button className="arrow" aria-label="Settings" onClick={() => (window.location.hash = "settings")}>
+              <Icon path={SLIDERS} />
+            </button>
           )}
-          <button className="arrow" aria-label="Settings" onClick={() => (window.location.hash = "settings")}>
-            <Icon path={SLIDERS} />
-          </button>
         </div>
       </header>
 
