@@ -324,7 +324,7 @@ type QuantityProps = {
   onClose: () => void;
 };
 
-/** The new name is used everywhere the item is: its recipes, the plan and the list. */
+/** Renames an item from the plan everywhere, recipes included; one added by hand only on the list. */
 function EditName({ item, onSave, onClose }: { item: Item; onSave: (name: string) => Promise<void>; onClose: () => void }) {
   const [name, setName] = useState(item.name);
   const [error, setError] = useState("");
