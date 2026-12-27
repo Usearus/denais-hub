@@ -262,7 +262,10 @@ textarea.input { padding: 14px 16px; resize: none; overflow: hidden; line-height
 .popover { position: absolute; z-index: 3; top: calc(100% + 8px); right: 0; width: max-content; max-width: min(440px, 90vw); padding: 20px; border-radius: 24px; background: var(--hh-surface-raised); box-shadow: var(--hh-shadow-raised); scroll-margin: 24px; cursor: default; }
 .popover:focus { outline: none; }
 .option { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.option > span, .buy-at { font: 600 22px/28px var(--display); overflow-wrap: anywhere; }
+.item-title { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.edit-name { flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 50%; color: var(--hh-text-secondary); }
+.edit-name .icon { width: 24px; height: 24px; }
+.option > span, .item-title > span, .buy-at { font: 600 22px/28px var(--display); overflow-wrap: anywhere; }
 .buy-at { margin: 16px 0 12px; }
 .sheet .done { margin-top: 24px; }
 .toast.success { z-index: 5; top: calc(16px + env(safe-area-inset-top)); bottom: auto; gap: 10px; min-height: 56px; background: var(--hh-status-done-fill); color: var(--hh-status-done-text); font-weight: 600; }

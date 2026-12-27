@@ -1,6 +1,8 @@
 "use client";
 
-import { type CSSProperties, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type FormEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { ApiError } from "@/lib/api";
+import { haptic } from "@/lib/haptics";
 import { Empty } from "./states";
 import { isUnassigned, storeName } from "@/lib/protein";
 import type { Item, Store } from "@/lib/types";
@@ -13,6 +15,7 @@ type ShoppingProps = {
   onCheck: (item: Item) => void;
   onQuantity: (item: Item, quantity: number) => void;
   onStore: (item: Item, storeId: string) => void;
+  onRename: (item: Item, name: string) => Promise<void>;
   onClear: () => void;
   onDelete: (item: Item) => void;
   onAdd: () => void;
@@ -22,7 +25,7 @@ type ShoppingProps = {
 /** A card on the tablet's home screen, and a screen of its own. */
 const SHUT_KEY = "hh-shut-stores";
 
-export function Shopping({ items, stores, kind, onCheck, onQuantity, onStore, onClear, onDelete, onAdd, onFromPlan }: ShoppingProps) {
+export function Shopping({ items, stores, kind, onCheck, onQuantity, onStore, onRename, onClear, onDelete, onAdd, onFromPlan }: ShoppingProps) {
   /** The row swiped open to show its delete button; only one at a time. */
   const [swiped, setSwiped] = useState("");
   useEffect(() => {
@@ -49,6 +52,7 @@ export function Shopping({ items, stores, kind, onCheck, onQuantity, onStore, on
     known.current = new Set(items.map((i) => i.id));
   }, [items]);
   const [open, setOpen] = useState("");
+  const [renaming, setRenaming] = useState<Item | null>(null);
   // Unassigned always comes last, even after stores added later.
   const ordered = [...stores.filter((s) => !isUnassigned(s)), ...stores.filter(isUnassigned)];
   const left = items.filter((i) => !i.checked).length;
@@ -135,6 +139,7 @@ export function Shopping({ items, stores, kind, onCheck, onQuantity, onStore, on
                   onClose={() => setOpen("")}
                   onSave={(quantity) => onQuantity(item, quantity)}
                   onStore={(storeId) => onStore(item, storeId)}
+                  onEdit={() => setRenaming(item)}
                 />
               </ItemRow>
             ))}
@@ -142,6 +147,7 @@ export function Shopping({ items, stores, kind, onCheck, onQuantity, onStore, on
           </div>
         );
       })}
+      {renaming && <EditName item={renaming} onSave={(name) => onRename(renaming, name)} onClose={() => setRenaming(null)} />}
     </section>
   );
 }
@@ -314,11 +320,57 @@ type QuantityProps = {
   kind: "tablet" | "phone";
   onSave: (quantity: number) => void;
   onStore: (storeId: string) => void;
+  onEdit: () => void;
   onClose: () => void;
 };
 
+/** The new name is used everywhere the item is: its recipes, the plan and the list. */
+function EditName({ item, onSave, onClose }: { item: Item; onSave: (name: string) => Promise<void>; onClose: () => void }) {
+  const [name, setName] = useState(item.name);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy || !name.trim()) return;
+    if (name.trim() === item.name) return onClose();
+    setBusy(true);
+    setError("");
+    try {
+      await onSave(name.trim());
+      haptic("confirm");
+      onClose();
+    } catch (problem) {
+      haptic("reject");
+      const taken = problem instanceof ApiError && problem.status === 409;
+      setError(taken ? `${name.trim()} is already an ingredient. Use another name.` : "That didn’t save. Try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet title="Edit name" form onClose={onClose}>
+      <form onSubmit={submit}>
+        <label htmlFor="item-name">Name</label>
+        <input id="item-name" className="input" value={name} maxLength={80} autoComplete="off" onChange={(e) => setName(e.target.value)} />
+        <p className="error" role="alert">
+          {error}
+        </p>
+        <div className="actions">
+          <button type="button" className="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="button primary" disabled={busy || !name.trim()}>
+            Save
+          </button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
 /** Saves the quantity once, on closing, so quick taps can't reach the server out of order. Picking a store moves it and closes. */
-function Quantity({ item, stores, kind, onSave, onStore, onClose }: QuantityProps) {
+function Quantity({ item, stores, kind, onSave, onStore, onEdit, onClose }: QuantityProps) {
   const [quantity, setQuantity] = useState(item.quantity);
   const [before] = useState(item.quantity);
 
@@ -327,10 +379,32 @@ function Quantity({ item, stores, kind, onSave, onStore, onClose }: QuantityProp
     onClose();
   }
 
+  const edit = (
+    <button
+      className="edit-name"
+      aria-label="Edit name"
+      onClick={() => {
+        close();
+        onEdit();
+      }}
+    >
+      <svg className="icon" viewBox="0 0 24 24" aria-hidden>
+        <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />
+      </svg>
+    </button>
+  );
+
   return (
-    <Options title={item.name} kind={kind} onClose={close}>
+    <Options title={item.name} kind={kind} action={edit} onClose={close}>
       <div className="option">
-        <span>{kind === "tablet" ? item.name : "Quantity"}</span>
+        {kind === "tablet" ? (
+          <div className="item-title">
+            <span>{item.name}</span>
+            {edit}
+          </div>
+        ) : (
+          <span>Quantity</span>
+        )}
         <Stepper value={quantity} onChange={setQuantity} />
       </div>
       <span className="label">Store</span>
@@ -353,10 +427,10 @@ function Quantity({ item, stores, kind, onSave, onStore, onClose }: QuantityProp
   );
 }
 
-type OptionsProps = { title: string; kind: "tablet" | "phone"; onClose: () => void; children: ReactNode };
+type OptionsProps = { title: string; kind: "tablet" | "phone"; /** Beside a phone's title. */ action?: ReactNode; onClose: () => void; children: ReactNode };
 
 /** Below its row on the tablet, at the bottom of a phone. */
-export function Options({ title, kind, onClose, children }: OptionsProps) {
+export function Options({ title, kind, action, onClose, children }: OptionsProps) {
   if (kind === "tablet") {
     return (
       <Popover title={title} onClose={onClose}>
@@ -365,7 +439,7 @@ export function Options({ title, kind, onClose, children }: OptionsProps) {
     );
   }
   return (
-    <Sheet title={title} form typing={false} onClose={onClose}>
+    <Sheet title={title} form typing={false} action={action} onClose={onClose}>
       {children}
       <button className="button primary done" onClick={onClose}>
         Done
@@ -374,7 +448,7 @@ export function Options({ title, kind, onClose, children }: OptionsProps) {
   );
 }
 
-function Popover({ title, onClose, children }: Omit<OptionsProps, "kind">) {
+function Popover({ title, onClose, children }: Omit<OptionsProps, "kind" | "action">) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   useEffect(() => {

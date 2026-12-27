@@ -16,11 +16,13 @@ type SheetProps = {
   typing?: boolean;
   /** A destructive question, like "Delete …?", which buzzes as it opens. */
   warning?: boolean;
+  /** Beside the title, like an Edit button. */
+  action?: ReactNode;
   onClose: () => void;
   children: ReactNode;
 };
 
-export function Sheet({ title, form = false, typing = true, warning = false, onClose, children }: SheetProps) {
+export function Sheet({ title, form = false, typing = true, warning = false, action, onClose, children }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useExitGhost(ref);
   useEffect(() => {
@@ -44,6 +46,7 @@ export function Sheet({ title, form = false, typing = true, warning = false, onC
       <div className="sheet-body">
         <header>
           <h2>{title}</h2>
+          {action}
           {!form && (
             <button className="close" aria-label="Close" onClick={onClose}>
               ×

@@ -275,6 +275,9 @@ function Screen({ screen, onScreen, state, offline, waiting, change, refresh, on
       items: s.items.map((i) => (i.id === item.id ? { ...i, storeId } : i)),
     }));
 
+  /** Everywhere the name is used, so it waits for the server. Throws if it didn't save. */
+  const rename = async (item: Item, name: string) => onSaved(await api<HubState>("rename-item", { id: item.id, name }));
+
   /** A new store from the Add item sheet, in the first color not taken yet. */
   const addStore = (name: string) => {
     const color = STORE_COLORS.find((c) => !stores.some((s) => s.color === c)) ?? STORE_COLORS[stores.length % STORE_COLORS.length];
@@ -403,6 +406,7 @@ function Screen({ screen, onScreen, state, offline, waiting, change, refresh, on
           onCheck={toggle}
           onQuantity={setQuantity}
           onStore={setStore}
+          onRename={rename}
           onClear={clearChecked}
           onDelete={deleteItem}
           onAdd={() => setDialog("item")}

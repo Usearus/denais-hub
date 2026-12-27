@@ -88,6 +88,13 @@ try {
   const fewer = (await tablet("item-quantity", { id: bought.id, quantity: 1 })).data.items.find((i) => i.id === bought.id);
   assert.equal(fewer.quantity, 1);
   console.log("Tablet: added to the list from the plan once, changed its quantity");
+  const renamed = { id: bought.id, name: `${itemName} 2` };
+  assert.equal((await stranger("rename-item", renamed)).status, 401);
+  const after = (await tablet("rename-item", renamed)).data.items.find((i) => i.id === bought.id);
+  assert.equal(after.name, renamed.name);
+  assert.ok((await tablet("ingredients")).data.some((i) => i.name === renamed.name), "the ingredient is renamed too");
+  await tablet("rename-item", { id: bought.id, name: itemName });
+  console.log("Tablet: renamed an item and its ingredient");
   await tablet("remove-meal", { id: meal.id });
   assert.deepEqual(await meals(), []);
   console.log("Tablet: planned, moved and removed a meal");
@@ -112,9 +119,9 @@ try {
   console.log("Passed");
 } finally {
   await db.from("planned_meals").delete().in("title", [itemName, `${itemName} 2`]);
-  await db.from("shopping_items").delete().eq("name", itemName);
+  await db.from("shopping_items").delete().in("name", [itemName, `${itemName} 2`]);
   await db.from("item_suggestions").delete().eq("name", itemName);
-  await db.from("ingredients").delete().eq("name", itemName);
+  await db.from("ingredients").delete().in("name", [itemName, `${itemName} 2`]);
   await db.from("recipes").delete().eq("name", itemName);
   if (photos.length) await db.storage.from("home-hub-photos").remove(photos);
   if (tokens.length) await db.from("devices").delete().in("token_hash", tokens);
