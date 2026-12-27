@@ -260,7 +260,7 @@ export function IngredientForm({ ingredient, stores, save, startName = "", onAdd
   }
 
   return (
-    <Sheet key="edit" title={ingredient ? "Edit ingredient" : "Add ingredient"} form typing={!ingredient && !startName} onClose={onClose}>
+    <Sheet key="edit" title={ingredient ? "Edit ingredient" : "Add ingredient"} form full typing={!ingredient && !startName} onClose={onClose}>
       <form onSubmit={submit}>
         <label htmlFor="ingredient-name">Name</label>
         <input id="ingredient-name" className="input" value={name} maxLength={80} autoComplete="off" onChange={(e) => setName(e.target.value)} />

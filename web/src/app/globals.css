@@ -702,6 +702,9 @@ label.setting { cursor: pointer; }
 /* Bottom sheets on phones may grow to just below the top of the screen (the browser default stops about 38px short). */
 @media (max-width: 599px) {
   .sheet { max-height: calc(100% - 12px); max-height: calc(100dvh - 12px); }
+  /* Sheets with a field to type in always fill the screen, so nothing moves when the keyboard opens. */
+  .sheet.full { height: 100%; height: 100dvh; max-height: none; border-radius: 0; overscroll-behavior: contain; }
+  .sheet.full > .sheet-body { padding-top: calc(20px + env(safe-area-inset-top)); }
 }
 /* A recipe shown inside the Add meal sheet: one column, no cards. */
 .meal-recipe > .photo { width: 100%; aspect-ratio: 3 / 2; margin-bottom: 16px; border-radius: 20px; font-size: 96px; }

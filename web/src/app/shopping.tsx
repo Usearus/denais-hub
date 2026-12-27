@@ -349,7 +349,7 @@ function EditName({ item, onSave, onClose }: { item: Item; onSave: (name: string
   }
 
   return (
-    <Sheet title="Edit name" form onClose={onClose}>
+    <Sheet title="Edit name" form full onClose={onClose}>
       <form onSubmit={submit}>
         <label htmlFor="item-name">Name</label>
         <input id="item-name" className="input" value={name} maxLength={80} autoComplete="off" onChange={(e) => setName(e.target.value)} />

@@ -266,7 +266,7 @@ function AddMeal({ place, save, onClose }: FormProps) {
 
   if (viewing) {
     return (
-      <Sheet key="recipe" title={viewing.name} form typing={false} onClose={onClose}>
+      <Sheet key="recipe" title={viewing.name} form full typing={false} onClose={onClose}>
         <div className="meal-recipe">
           <p className="when">
             {longDay(place.date)}
@@ -287,7 +287,7 @@ function AddMeal({ place, save, onClose }: FormProps) {
 
   if (picked) {
     return (
-      <Sheet key="ingredient" title={picked.name} form typing={false} onClose={onClose}>
+      <Sheet key="ingredient" title={picked.name} form full typing={false} onClose={onClose}>
         <p className="when">{longDay(place.date)}</p>
         <span className="label">Amount</span>
         <div className="amount-row">
@@ -305,7 +305,7 @@ function AddMeal({ place, save, onClose }: FormProps) {
   }
 
   return (
-    <Sheet key="add" title={`Add ${place.slot}`} form typing={false} onClose={onClose}>
+    <Sheet key="add" title={`Add ${place.slot}`} form full typing={false} onClose={onClose}>
       <p className="when">{longDay(place.date)}</p>
       <form className="add-meal" onSubmit={submit}>
         <div className="switch">

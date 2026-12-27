@@ -145,7 +145,7 @@ function StoreForm({ store, unused, onSaved, onClose }: StoreFormProps) {
   }
 
   return (
-    <Sheet title={store ? "Edit store" : "Add store"} form typing={!store} onClose={onClose}>
+    <Sheet title={store ? "Edit store" : "Add store"} form full typing={!store} onClose={onClose}>
       <form onSubmit={submit}>
         <label htmlFor="store-name">Name</label>
         <input id="store-name" className="input" value={name} maxLength={40} autoComplete="off" onChange={(e) => setName(e.target.value)} />

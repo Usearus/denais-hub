@@ -59,7 +59,7 @@ export function AddPhoto({ kind, onUse, onClose }: AddPhotoProps) {
   }
 
   return (
-    <Sheet title="Add photo" form typing={false} onClose={onClose}>
+    <Sheet title="Add photo" form full typing={false} onClose={onClose}>
       <form onSubmit={submit}>
         {canPick && (
           <button type="button" className="button pick" onClick={() => file.current?.click()}>

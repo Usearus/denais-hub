@@ -14,6 +14,8 @@ type SheetProps = {
   form?: boolean;
   /** Start in the first field, which opens the keyboard. */
   typing?: boolean;
+  /** Has a field to type in, so it fills a phone's screen from the start and nothing moves when the keyboard opens. */
+  full?: boolean;
   /** A destructive question, like "Delete …?", which buzzes as it opens. */
   warning?: boolean;
   /** Beside the title, like an Edit button. */
@@ -22,7 +24,7 @@ type SheetProps = {
   children: ReactNode;
 };
 
-export function Sheet({ title, form = false, typing = true, warning = false, action, onClose, children }: SheetProps) {
+export function Sheet({ title, form = false, typing = true, full = false, warning = false, action, onClose, children }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useExitGhost(ref);
   useEffect(() => {
@@ -37,7 +39,7 @@ export function Sheet({ title, form = false, typing = true, warning = false, act
   return (
     <dialog
       ref={ref}
-      className={`sheet${form ? " form" : ""}${typing ? " typing" : ""}`}
+      className={`sheet${form ? " form" : ""}${typing ? " typing" : ""}${full ? " full" : ""}`}
       tabIndex={-1}
       aria-label={title}
       onCancel={onClose}
@@ -181,7 +183,7 @@ export function AddItem({ stores, onAdd, onNewStore, onClose }: AddItemProps) {
   }
 
   return (
-    <Sheet title="Add item" onClose={onClose}>
+    <Sheet title="Add item" full onClose={onClose}>
       <form onSubmit={submit}>
         <label htmlFor="item-name">Item</label>
         <input
