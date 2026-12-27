@@ -41,16 +41,13 @@ export function addMeal(save: SaveMeal, { date, slot }: Place, dish: Dish) {
   return save("add-meal", { id, date, slot, recipeId, kind, title: meal.custom ? meal.name : null, ingredientId, quantity, unit }, (meals) => [...meals, meal]);
 }
 
-/** If the other meal is planned too, they trade places. */
+/** Dishes already planned there stay, and the moved ones go after them. */
 export function moveMeal(save: SaveMeal, from: Place, to: Place) {
   if (from.date === to.date && from.slot === to.slot) return;
-  return save("move-meal", { ...from, toDate: to.date, toSlot: to.slot }, (meals) =>
-    meals.map((m) => {
-      if (m.date === from.date && m.slot === from.slot) return { ...m, ...to };
-      if (m.date === to.date && m.slot === to.slot) return { ...m, ...from };
-      return m;
-    }),
-  );
+  return save("move-meal", { ...from, toDate: to.date, toSlot: to.slot }, (meals) => {
+    const moving = mealsAt(meals, from);
+    return [...meals.filter((m) => !moving.includes(m)), ...moving.map((m) => ({ ...m, ...to }))];
+  });
 }
 
 export const PLUS = "M12 5v14M5 12h14";

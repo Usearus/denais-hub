@@ -74,6 +74,12 @@ try {
   assert.notEqual((await tablet("move-meal", { ...meal, toDate: "2099-01-02", toSlot: "dinner" })).data.plan, plan);
   const meals = async () => (await tablet("meals?from=2099-01-01&to=2099-01-02")).data.map((m) => `${m.date} ${m.slot} ${m.name}`);
   assert.deepEqual(await meals(), [`2099-01-02 dinner ${itemName}`]);
+  // Moved onto a planned meal: both stay, the moved one last.
+  const other = { id: randomUUID(), date: "2099-01-01", slot: "lunch", title: `${itemName} 2` };
+  await tablet("add-meal", other);
+  await tablet("move-meal", { ...other, toDate: "2099-01-02", toSlot: "dinner" });
+  assert.deepEqual(await meals(), [`2099-01-02 dinner ${itemName}`, `2099-01-02 dinner ${itemName} 2`]);
+  await tablet("remove-meal", { id: other.id });
   const list = { items: [{ name: itemName, storeId: stores[0].id, quantity: 2 }], skippedIds: [], mealIds: [meal.id] };
   assert.equal((await stranger("add-from-plan", list)).status, 401);
   const bought = (await tablet("add-from-plan", list)).data.items.find((i) => i.name === itemName);
@@ -105,7 +111,7 @@ try {
   }
   console.log("Passed");
 } finally {
-  await db.from("planned_meals").delete().eq("title", itemName);
+  await db.from("planned_meals").delete().in("title", [itemName, `${itemName} 2`]);
   await db.from("shopping_items").delete().eq("name", itemName);
   await db.from("item_suggestions").delete().eq("name", itemName);
   await db.from("ingredients").delete().eq("name", itemName);
